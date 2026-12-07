@@ -1,0 +1,94 @@
+name: Foundation gates
+on:
+  push:
+    branches: [automation/sprint]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  api-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build api -c Release
+  api-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests -c Release
+  client-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: storefront
+      - run: npm run build
+        working-directory: storefront
+  client-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: storefront
+      - run: npm test -- --watch=false
+        working-directory: storefront
+  sql-readiness:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Apply migration and probe the live API
+        shell: bash
+        run: |
+          set -euo pipefail
+          export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 24)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          docker run -d --rm --name commerce-sql -p 127.0.0.1:1433:1433 \
+            -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD \
+            mcr.microsoft.com/mssql/server:2022-latest
+          trap 'docker rm -f commerce-sql >/dev/null' EXIT
+          export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+          sql() {
+            docker exec -e SQLCMDPASSWORD commerce-sql /opt/mssql-tools18/bin/sqlcmd \
+              -S localhost -U sa -C -b "$@"
+          }
+          for attempt in {1..60}; do
+            if sql -Q 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          sql -Q 'SELECT @@VERSION'
+          export ConnectionStrings__Commerce="Server=127.0.0.1;Database=CommerceCheck;User ID=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+          dotnet restore api
+          dotnet tool restore
+          dotnet ef database update --project api
+          sql -d CommerceCheck -Q "
+            IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = '20261207112932_InitialCatalog')
+              THROW 50000, 'Missing migration record', 1;
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.Categories') AND name = 'IX_Categories_Name' AND is_unique = 1)
+              THROW 50001, 'Missing unique category index', 1;
+            SELECT MigrationId FROM dbo.__EFMigrationsHistory;"
+          dotnet run --project api --no-build --no-launch-profile --urls http://127.0.0.1:5070 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true; docker rm -f commerce-sql >/dev/null' EXIT
+          code=$(curl -sS --retry 15 --retry-connrefused --retry-delay 1 \
+            -o ready.json -w '%{http_code}' http://127.0.0.1:5070/api/ready)
+          echo "GET /api/ready -> HTTP $code $(cat ready.json)"
+          test "$code" = 200
+          jq -e '.status == "ready"' ready.json
