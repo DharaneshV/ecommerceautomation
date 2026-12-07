@@ -75,6 +75,7 @@ jobs:
           done
           sql -Q 'SELECT @@VERSION'
           export ConnectionStrings__Commerce="Server=127.0.0.1;Database=CommerceCheck;User ID=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+          dotnet restore api
           dotnet tool restore
           dotnet ef database update --project api
           sql -d CommerceCheck -Q "
