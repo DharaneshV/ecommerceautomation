@@ -9,6 +9,7 @@ app.MapGet("/api/ready", async (CommerceContext database, CancellationToken toke
     await database.Database.CanConnectAsync(token)
         ? Results.Ok(new { status = "ready" })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
+app.MapCatalog();
 app.Run();
 
 public partial class Program { }

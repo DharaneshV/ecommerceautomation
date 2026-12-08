@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { RouterLink, RouterOutlet } from '@angular/router';
 
-@Component({ selector: 'app-root', imports: [RouterOutlet], template: '<router-outlet />' })
+@Component({ selector: 'app-root', imports: [RouterLink, RouterOutlet], template: '<nav aria-label="Main"><a routerLink="/">Overview</a> <a routerLink="/categories">Categories</a> <a routerLink="/products">Products</a></nav><router-outlet />' })
 export class App {}

@@ -1,0 +1,40 @@
+<main>
+  <h1>{{ isProduct ? 'Products' : 'Categories' }}</h1>
+  @if (error()) { <p role="alert">{{ error() }}</p><button (click)="clear(); refresh()">Refresh</button> }
+  <form #form="ngForm" (ngSubmit)="save()">
+    <fieldset [disabled]="busy()">
+      <legend>{{ editing === null ? 'Create' : 'Edit' }} {{ label }}</legend>
+      <label>Name <input name="name" [(ngModel)]="name" required maxlength="100"></label>
+      @if (isProduct) {
+        <label>Price <input type="number" name="price" [(ngModel)]="price" required min="0.01" step="0.01" max="9999999999.99"></label>
+        <label for="product-category">Category</label> <select id="product-category" name="category" [(ngModel)]="categoryId" required>
+          <option [ngValue]="null">Select a category</option>
+          @for (category of categories(); track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }
+        </select>
+      }
+      <button type="submit" [disabled]="form.invalid">{{ editing === null ? 'Create' : 'Save' }} {{ label }}</button>
+      @if (editing !== null) { <button type="button" (click)="clear()">Cancel edit</button> }
+    </fieldset>
+  </form>
+  @if (pendingDelete; as item) {
+    <section aria-label="Confirm deletion">
+      <p>Delete {{ item.name }}?</p>
+      <button [disabled]="busy()" (click)="remove(item)">Confirm delete</button>
+      <button [disabled]="busy()" (click)="pendingDelete = null">Cancel</button>
+    </section>
+  }
+  <ul>
+    @if (isProduct) {
+      @for (p of products(); track p.id) {
+        <li>{{ p.name }} · {{ categoryName(p.categoryId) }} · {{ p.price | number:'1.2-2' }}
+          <button [disabled]="busy()" (click)="edit(p, p)">Edit</button>
+          <button [disabled]="busy()" (click)="pendingDelete = p">Delete</button></li>
+      }
+    } @else {
+      @for (c of categories(); track c.id) {
+        <li>{{ c.name }} <button [disabled]="busy()" (click)="edit(c)">Edit</button>
+          <button [disabled]="busy()" (click)="pendingDelete = c">Delete</button></li>
+      }
+    }
+  </ul>
+</main>
