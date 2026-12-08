@@ -7,10 +7,10 @@
       <label>Name <input name="name" [(ngModel)]="name" required maxlength="100"></label>
       @if (isProduct) {
         <label>Price <input type="number" name="price" [(ngModel)]="price" required min="0.01" step="0.01" max="9999999999.99"></label>
-        <label>Category <select name="category" [(ngModel)]="categoryId" required>
+        <label for="product-category">Category</label> <select id="product-category" name="category" [(ngModel)]="categoryId" required>
           <option [ngValue]="null">Select a category</option>
           @for (category of categories(); track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }
-        </select></label>
+        </select>
       }
       <button type="submit" [disabled]="form.invalid">{{ editing === null ? 'Create' : 'Save' }} {{ label }}</button>
       @if (editing !== null) { <button type="button" (click)="clear()">Cancel edit</button> }
