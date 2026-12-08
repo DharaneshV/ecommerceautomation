@@ -1,7 +1,10 @@
 # E-Commerce Order Management System
 
 A .NET 10 API and Angular standalone client for an incremental order-management project.
-The first screen reports API liveness. Database readiness is available separately.
+The overview reports API liveness. The Categories and Products pages support creating,
+listing, editing and deleting catalog records. Configure the database before using either page.
+Category names are unique. Product names are unique within each category. Move or delete
+a category’s products before deleting it. Prices must be positive with at most two decimal places.
 
 ## Run locally
 

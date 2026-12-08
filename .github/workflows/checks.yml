@@ -54,7 +54,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Apply migration and probe the live API
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: storefront
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/browser-env"
+          "$RUNNER_TEMP/browser-env/bin/pip" install playwright==1.56.0
+      - name: Apply migrations and exercise the catalog through Chromium
         shell: bash
         run: |
           set -euo pipefail
@@ -92,3 +100,9 @@ jobs:
           echo "GET /api/ready -> HTTP $code $(cat ready.json)"
           test "$code" = 200
           jq -e '.status == "ready"' ready.json
+
+          npm start --prefix storefront -- --host 127.0.0.1 > "$RUNNER_TEMP/angular.log" 2>&1 &
+          ui_pid=$!
+          trap 'kill "$ui_pid" "$api_pid" 2>/dev/null || true; docker rm -f commerce-sql >/dev/null' EXIT
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:4200/api/ready | jq -e '.status == "ready"'
+          CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/browser-env/bin/python" scripts/catalog-browser.py
