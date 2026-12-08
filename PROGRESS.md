@@ -5,7 +5,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | Day | State | Acceptance evidence required |
 | --- | --- | --- |
 | 1 · Foundation | Verified | Build the API and routed UI, run HTTP and component tests, apply the initial migration to SQL Server, and verify the UI through the API with a ready database. |
-| 2 · Catalog | In verification | Create, edit, list and delete categories and products through the UI. Assert database relationships, duplicate names, rejected prices and unknown IDs. |
+| 2 · Catalog | Verified | Create, edit, list and delete categories and products through the UI. Assert database relationships, duplicate names, rejected prices and unknown IDs. |
 | 3 · Identity | Planned | Register and sign in a customer. Verify hashed credentials, token expiry, role-restricted API operations and navigation for both roles. |
 | 4 · Browse and cart | Planned | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
 | 5 · Orders | Planned | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
@@ -27,5 +27,5 @@ index and observed HTTP 200 from the running API. [Day 1 database evidence](http
 
 Both release builds passed. The HTTP suite passed 11 tests using a relational
 fixture for catalog behavior. Four Angular tests passed, covering the home and
-catalog routes. The pull request SQL Server job applies both migrations and
-drives both catalog pages in Chromium against the running API.
+catalog routes. The pull request SQL Server job applied both migrations and
+verified both catalog pages in Chromium against the running API, including persisted edits, duplicate names, invalid prices and restricted category deletion. [Day 2 verification](https://github.com/DharaneshV/ecommerceautomation/actions/runs/47987881900).
