@@ -6,7 +6,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | --- | --- | --- |
 | 1 · Foundation | Verified | Build the API and routed UI, run HTTP and component tests, apply the initial migration to SQL Server, and verify the UI through the API with a ready database. |
 | 2 · Catalog | Verified | Create, edit, list and delete categories and products through the UI. Assert database relationships, duplicate names, rejected prices and unknown IDs. |
-| 3 · Identity | Planned | Register and sign in a customer. Verify hashed credentials, token expiry, role-restricted API operations and navigation for both roles. |
+| 3 · Identity | Verified | Register and sign in a customer. Verify hashed credentials, token expiry, role-restricted API operations and navigation for both roles. |
 | 4 · Browse and cart | Planned | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
 | 5 · Orders | Planned | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
 | 6 · Administration | Planned | Adjust stock as an administrator. Check dashboard aggregates against seeded records and reject inconsistent adjustments. |
@@ -29,3 +29,13 @@ Both release builds passed. The HTTP suite passed 11 tests using a relational
 fixture for catalog behavior. Four Angular tests passed, covering the home and
 catalog routes. The pull request SQL Server job applied both migrations and
 verified both catalog pages in Chromium against the running API, including persisted edits, duplicate names, invalid prices and restricted category deletion. [Day 2 verification](https://github.com/DharaneshV/ecommerceautomation/actions/runs/47987881900).
+
+### Identity run evidence
+
+The API release build and all 16 API tests passed. Tests verified the stored
+hash with the password hasher, duplicate-email handling, valid sign-in, expired
+token rejection and authorization on all six catalog mutations. The Angular
+release build and seven tests passed. Chromium registered and signed in a
+customer, followed the customer route guard, signed out, then signed in as an
+administrator and completed catalog CRUD against disposable SQL Server 2022.
+[Identity verification](https://github.com/DharaneshV/ecommerceautomation/actions/runs/48230381107).

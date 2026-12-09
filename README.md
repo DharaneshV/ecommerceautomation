@@ -34,3 +34,17 @@ is reachable and HTTP 503 when unavailable.
 | Client tests | `cd storefront && npm ci && npm test -- --watch=false` |
 
 See [the milestone tracker](PROGRESS.md) and [coding-agent instructions](AGENTS.md).
+
+## Identity
+
+Register through the storefront using an email and a password of 12 to 128
+characters. Customer sign-in opens the shop. Administrators can also manage
+categories and products. Public registration always assigns Customer. To provision
+an administrator, an authorized database operator can change the role of a verified
+account to Admin before its next sign-in.
+
+Access tokens expire after 30 minutes. For a persistent deployment, configure
+`Auth__SigningKey` privately with at least 32 random bytes encoded in Base64
+and serve the application over HTTPS. Without a configured key the API generates
+a process-local key, so restarting it invalidates existing sessions. Role changes
+take effect for newly issued tokens. Signing out clears the browser session.
