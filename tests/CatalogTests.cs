@@ -1,32 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-
-public sealed class CatalogTests : IDisposable
+public sealed class CatalogTests : CommerceTest
 {
-    private readonly SqliteConnection connection = new("Data Source=:memory:");
-    private readonly WebApplicationFactory<Program> app;
-    private readonly HttpClient client;
-
-    public CatalogTests()
-    {
-        connection.Open();
-        app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IDbContextOptionsConfiguration<CommerceContext>>();
-                services.AddDbContext<CommerceContext>(options => options.UseSqlite(connection));
-            }));
-        client = app.CreateClient();
-        using var scope = app.Services.CreateScope();
-        scope.ServiceProvider.GetRequiredService<CommerceContext>().Database.EnsureCreated();
-    }
-
     private async Task<int> Create(string resource, object body)
     {
         var response = await client.PostAsJsonAsync("/api/" + resource, body);
@@ -103,5 +78,4 @@ public sealed class CatalogTests : IDisposable
             new { name = "Clip", price = 1, categoryId = 987 })).StatusCode);
     }
 
-    public void Dispose() { client.Dispose(); app.Dispose(); connection.Dispose(); }
 }
