@@ -5,9 +5,17 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
     public DbSet<Category> Categories => Set<Category>();
 
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var account = modelBuilder.Entity<Account>();
+        account.Property(x => x.Email).HasMaxLength(254);
+        account.Property(x => x.NormalizedEmail).HasMaxLength(254);
+        account.HasIndex(x => x.NormalizedEmail).IsUnique();
+        account.Property(x => x.Role).HasMaxLength(16);
+        account.ToTable(t => t.HasCheckConstraint("CK_Accounts_Role", "Role IN ('Customer', 'Admin')"));
+
         var category = modelBuilder.Entity<Category>();
         category.Property(item => item.Name).HasMaxLength(100).IsRequired();
         category.HasIndex(item => item.Name).IsUnique();
