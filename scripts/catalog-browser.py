@@ -17,6 +17,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_role("status")).to_contain_text("Account created")
 
     def sign_in(email, password):
+        expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
         page.get_by_label("Email").fill(email)
         page.get_by_label("Password").fill(password)
         page.get_by_role("button", name="Sign in").click()

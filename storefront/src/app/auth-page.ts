@@ -7,12 +7,12 @@ import { Auth } from './auth';
   imports: [FormsModule, RouterLink],
   template: `<main><h1>{{ register ? 'Register' : 'Sign in' }}</h1>
     @if (created) { <p role="status">Account created. Sign in to continue.</p> }
-    <form #form="ngForm" (ngSubmit)="submit()"><fieldset [disabled]="busy()">
+    <form ngNativeValidate (ngSubmit)="submit()"><fieldset [disabled]="busy()">
       <label>Email <input type="email" name="email" email required maxlength="254" autocomplete="username" [(ngModel)]="email"></label>
       <label>Password <input type="password" name="password" required [minlength]="register ? 12 : 1" maxlength="128"
         [autocomplete]="register ? 'new-password' : 'current-password'" [(ngModel)]="password"></label>
       @if (register) { <p>Use 12 to 128 characters.</p> }
-      <button [disabled]="form.invalid">{{ register ? 'Create account' : 'Sign in' }}</button>
+      <button type="submit">{{ register ? 'Create account' : 'Sign in' }}</button>
     </fieldset></form>
     @if (error()) { <p role="alert">{{ error() }}</p> }
     @if (!register) { <a routerLink="/register">Create an account</a> }
