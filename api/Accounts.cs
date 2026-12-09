@@ -10,6 +10,9 @@ public static class Accounts
     public static void MapAccounts(this WebApplication app)
     {
         app.MapPost("/api/auth/register", Register);
+        app.MapPost("/api/auth/login", Login);
+        app.MapGet("/api/auth/me", (System.Security.Claims.ClaimsPrincipal user) =>
+            new { role = user.FindFirst("role")?.Value }).RequireAuthorization();
     }
 
     private static async Task<IResult> Register(Credentials input, CommerceContext db, IPasswordHasher<Account> hasher)
@@ -26,6 +29,17 @@ public static class Accounts
         try { await db.SaveChangesAsync(); }
         catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 }) { return Duplicate(); }
         return Results.Json(new { account.Email, account.Role }, statusCode: 201);
+    }
+
+    private static async Task<IResult> Login(Credentials input, CommerceContext db, IPasswordHasher<Account> hasher, AccessTokens tokens)
+    {
+        if (input.Email is not { Length: > 0 and <= 254 } || input.Password is not { Length: > 0 and <= 128 })
+            return Results.Unauthorized();
+        var normalized = input.Email.Trim().ToUpperInvariant();
+        var account = await db.Accounts.SingleOrDefaultAsync(x => x.NormalizedEmail == normalized);
+        if (account is null || hasher.VerifyHashedPassword(account, account.PasswordHash, input.Password) == PasswordVerificationResult.Failed)
+            return Results.Unauthorized();
+        return Results.Ok(tokens.Issue(account));
     }
 
     private static IResult Duplicate() => Results.Conflict("Registration could not be completed with this email.");

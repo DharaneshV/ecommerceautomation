@@ -5,7 +5,10 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<CommerceContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Commerce")));
 builder.Services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
+AccessTokens.Configure(builder);
 var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapGet("/api/health", () => new { status = "online" });
 app.MapGet("/api/ready", async (CommerceContext database, CancellationToken token) =>
     await database.Database.CanConnectAsync(token)
