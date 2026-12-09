@@ -2,6 +2,16 @@ using System.Net;
 using System.Net.Http.Json;
 public sealed class CatalogTests : CommerceTest
 {
+    public CatalogTests()
+    {
+        var issuer = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<AccessTokens>(app.Services);
+        var session = System.Text.Json.JsonSerializer.SerializeToElement(issuer.Issue(new Account
+        {
+            Id = 1, Email = "catalog@example.test", NormalizedEmail = "CATALOG@EXAMPLE.TEST", PasswordHash = "", Role = "Admin"
+        }));
+        client.DefaultRequestHeaders.Authorization = new("Bearer", session.GetProperty("accessToken").GetString());
+    }
+
     private async Task<int> Create(string resource, object body)
     {
         var response = await client.PostAsJsonAsync("/api/" + resource, body);

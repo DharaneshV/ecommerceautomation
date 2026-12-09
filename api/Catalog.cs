@@ -12,28 +12,28 @@ public static class Catalog
         categories.MapGet("/", (CommerceContext db) => db.Categories.AsNoTracking().OrderBy(x => x.Name).ToListAsync());
         categories.MapGet("/{id:int}", async (int id, CommerceContext db) =>
             await db.Categories.FindAsync(id) is Category item ? Results.Ok(item) : Results.NotFound());
-        categories.MapPost("/", (CategoryInput input, CommerceContext db) => SaveCategory(null, input, db));
-        categories.MapPut("/{id:int}", (int id, CategoryInput input, CommerceContext db) => SaveCategory(id, input, db));
+        categories.MapPost("/", (CategoryInput input, CommerceContext db) => SaveCategory(null, input, db)).RequireAuthorization(policy => policy.RequireRole("Admin"));
+        categories.MapPut("/{id:int}", (int id, CategoryInput input, CommerceContext db) => SaveCategory(id, input, db)).RequireAuthorization(policy => policy.RequireRole("Admin"));
         categories.MapDelete("/{id:int}", async (int id, CommerceContext db) =>
         {
             if (await db.Categories.FindAsync(id) is not Category item) return Results.NotFound();
             if (await db.Products.AnyAsync(x => x.CategoryId == id)) return InUse();
             db.Remove(item);
             return await Commit(db, Results.NoContent());
-        });
+        }).RequireAuthorization(policy => policy.RequireRole("Admin"));
 
         var products = app.MapGroup("/api/products");
         products.MapGet("/", (CommerceContext db) => db.Products.AsNoTracking().OrderBy(x => x.Name).ThenBy(x => x.Id).ToListAsync());
         products.MapGet("/{id:int}", async (int id, CommerceContext db) =>
             await db.Products.FindAsync(id) is Product item ? Results.Ok(item) : Results.NotFound());
-        products.MapPost("/", (ProductInput input, CommerceContext db) => SaveProduct(null, input, db));
-        products.MapPut("/{id:int}", (int id, ProductInput input, CommerceContext db) => SaveProduct(id, input, db));
+        products.MapPost("/", (ProductInput input, CommerceContext db) => SaveProduct(null, input, db)).RequireAuthorization(policy => policy.RequireRole("Admin"));
+        products.MapPut("/{id:int}", (int id, ProductInput input, CommerceContext db) => SaveProduct(id, input, db)).RequireAuthorization(policy => policy.RequireRole("Admin"));
         products.MapDelete("/{id:int}", async (int id, CommerceContext db) =>
         {
             if (await db.Products.FindAsync(id) is not Product item) return Results.NotFound();
             db.Remove(item);
             return await Commit(db, Results.NoContent());
-        });
+        }).RequireAuthorization(policy => policy.RequireRole("Admin"));
     }
 
     private static async Task<IResult> SaveCategory(int? id, CategoryInput input, CommerceContext db)
