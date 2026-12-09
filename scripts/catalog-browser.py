@@ -1,11 +1,35 @@
 """Exercise the catalog UI against the disposable database in the SQL Server job."""
 import os
+import secrets
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ["CHROME_BIN"])
     page = browser.new_page()
-    page.goto("http://127.0.0.1:4200/categories")
+    origin = "http://127.0.0.1:4200"
+    customer_password = secrets.token_urlsafe(30)
+    page.goto(origin + "/categories")
+    expect(page).to_have_url(origin + "/login")
+    page.get_by_role("link", name="Create an account").click()
+    page.get_by_label("Email").fill("customer@example.test")
+    page.get_by_label("Password").fill(customer_password)
+    page.get_by_role("button", name="Create account").click()
+    expect(page.get_by_role("status")).to_contain_text("Account created")
+
+    def sign_in(email, password):
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+
+    sign_in("customer@example.test", customer_password)
+    expect(page.get_by_role("heading", name="Shop products")).to_be_visible()
+    expect(page.get_by_role("link", name="Categories")).to_have_count(0)
+    page.goto(origin + "/categories")
+    expect(page).to_have_url(origin + "/shop")
+    page.get_by_role("button", name="Sign out").click()
+    sign_in("admin@example.test", os.environ["TEST_ADMIN_PASSWORD"])
+    expect(page).to_have_url(origin + "/products")
+    page.get_by_role("link", name="Categories").click()
 
     def row(name):
         return page.get_by_role("listitem").filter(has_text=name)

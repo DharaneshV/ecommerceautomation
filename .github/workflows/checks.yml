@@ -105,4 +105,14 @@ jobs:
           ui_pid=$!
           trap 'kill "$ui_pid" "$api_pid" 2>/dev/null || true; docker rm -f commerce-sql >/dev/null' EXIT
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:4200/api/ready | jq -e '.status == "ready"'
+          export TEST_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$TEST_ADMIN_PASSWORD"
+          jq -nc '{email:"admin@example.test",password:env.TEST_ADMIN_PASSWORD}' |
+            curl -fsS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:5070/api/auth/register >/dev/null
+          sql -d CommerceCheck -Q "UPDATE dbo.Accounts SET Role='Admin' WHERE NormalizedEmail='ADMIN@EXAMPLE.TEST';
+            IF @@ROWCOUNT <> 1 THROW 50002, 'Expected one disposable admin fixture', 1;"
           CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/browser-env/bin/python" scripts/catalog-browser.py
+          sql -d CommerceCheck -Q "
+            IF NOT EXISTS (SELECT 1 FROM dbo.Accounts WHERE NormalizedEmail='CUSTOMER@EXAMPLE.TEST'
+              AND Role='Customer' AND LEN(PasswordHash)>64)
+              THROW 50003, 'Missing persisted customer password hash', 1;"
