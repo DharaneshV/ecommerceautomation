@@ -1,5 +1,6 @@
 """Exercise the catalog UI against the disposable database in the SQL Server job."""
 import os
+import re
 import secrets
 from playwright.sync_api import expect, sync_playwright
 
@@ -75,7 +76,7 @@ with sync_playwright() as playwright:
     expect(page.get_by_role("heading", name="Categories", exact=True)).to_be_visible()
 
     def row(name):
-        return page.get_by_role("listitem").filter(has_text=name)
+        return page.get_by_role("listitem").filter(has_text=re.compile(r"^\s*" + re.escape(name) + r"(?:\s|$)"))
 
     def click(name):
         page.get_by_role("button", name=name, exact=True).click()
