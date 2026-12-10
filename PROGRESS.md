@@ -7,7 +7,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | 1 · Foundation | Verified | Build the API and routed UI, run HTTP and component tests, apply the initial migration to SQL Server, and verify the UI through the API with a ready database. |
 | 2 · Catalog | Verified | Create, edit, list and delete categories and products through the UI. Assert database relationships, duplicate names, rejected prices and unknown IDs. |
 | 3 · Identity | Verified | Register and sign in a customer. Verify hashed credentials, token expiry, role-restricted API operations and navigation for both roles. |
-| 4 · Browse and cart | Planned | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
+| 4 · Browse and cart | Verified | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
 | 5 · Orders | Planned | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
 | 6 · Administration | Planned | Adjust stock as an administrator. Check dashboard aggregates against seeded records and reject inconsistent adjustments. |
 | 7 · Regression | Planned | Run customer and admin journeys against SQL Server. Exercise API failures and loading states, review query plans, accessibility and coverage. |
@@ -39,3 +39,18 @@ release build and seven tests passed. Chromium registered and signed in a
 customer, followed the customer route guard, signed out, then signed in as an
 administrator and completed catalog CRUD against disposable SQL Server 2022.
 [Identity verification](https://github.com/DharaneshV/ecommerceautomation/actions/runs/48230381107).
+
+### Browse and cart evidence
+
+Both release builds passed, alongside 21 API tests and eight Angular tests.
+The API suite checked stable ID tie-breaks, combined filters, ownership isolation,
+positive quantities, stock limits and database-priced totals. Chromium verified
+two equal-price pages, filtered product details and the customer cart against
+disposable SQL Server. Adding a 3.25 item twice produced one line totaling 6.50
+after reload. A rejected over-stock change preserved that total, changing the
+quantity to three produced 9.75, and removal persisted after reload.
+[Verification run](https://github.com/DharaneshV/ecommerceautomation/actions/runs/48474236174).
+
+Stock defaults to zero for existing and newly created products. The database
+fixture supplies available stock for the browser check. Cart edits do not reserve
+or deduct inventory.
