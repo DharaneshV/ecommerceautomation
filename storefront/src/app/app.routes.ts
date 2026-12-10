@@ -1,3 +1,4 @@
+import { CartPage } from './cart';
 import { authGuard } from './auth';
 import { AuthPage } from './auth-page';
 import { ProductDetails, Shop } from './shop';
@@ -9,6 +10,7 @@ export const routes: Routes = [
   { path: '', component: Overview },
   { path: 'register', component: AuthPage, data: { register: true } },
   { path: 'login', component: AuthPage },
+  { path: 'cart', component: CartPage, canActivate: [authGuard], data: { customer: true } },
   { path: 'shop', component: Shop, canActivate: [authGuard] },
   { path: 'shop/:id', component: ProductDetails, canActivate: [authGuard] },
   { path: 'categories', component: CatalogPage, canActivate: [authGuard], data: { admin: true, resource: 'categories' } },

@@ -1,4 +1,7 @@
-import { Component, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Auth } from './auth';
+import { CartService } from './cart';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { AsyncPipe, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -55,11 +58,27 @@ export class Shop {
   imports: [AsyncPipe, DecimalPipe, RouterLink],
   template: `<main><a routerLink="/shop">Back to shop</a>
     @if (product | async; as item) {
-      @if (item.id) { <h1>{{ item.name }}</h1><p>Price {{ item.price | number:'1.2-2' }}</p><p>Available stock: {{ item.stock }}</p> }
+      @if (item.id) { <h1>{{ item.name }}</h1><p>Price {{ item.price | number:'1.2-2' }}</p><p>Available stock: {{ item.stock }}</p>
+        @if (auth.session()?.role === 'Customer') {
+          <button [disabled]="busy() || item.stock < 1" (click)="add(item.id)">Add to cart</button>
+          <a routerLink="/cart">View cart</a><p role="status">{{ message() }}</p>
+        } }
       @else { <p role="alert">Product unavailable.</p> }
     }</main>`,
 })
 export class ProductDetails {
+  readonly auth = inject(Auth);
+  private readonly cart = inject(CartService);
+  private readonly destroy = inject(DestroyRef);
+  readonly message = signal('');
+  readonly busy = signal(false);
+  add(id: number) {
+    this.busy.set(true);
+    this.cart.add(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: () => { this.message.set('Added to cart.'); this.busy.set(false); },
+      error: e => { this.message.set(typeof e.error === 'string' ? e.error : 'Could not add item.'); this.busy.set(false); },
+    });
+  }
   private readonly http = inject(HttpClient);
   readonly product = inject(ActivatedRoute).paramMap.pipe(switchMap(params =>
     this.http.get<Product & { stock: number }>('/api/products/' + encodeURIComponent(params.get('id') ?? ''))

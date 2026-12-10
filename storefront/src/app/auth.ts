@@ -52,6 +52,7 @@ export const authGuard: CanActivateFn = route => {
   const session = inject(Auth).session();
   const router = inject(Router);
   if (!session) return router.parseUrl('/login');
+  if (route.data['customer'] && session.role !== 'Customer') return router.parseUrl('/shop');
   return route.data['admin'] && session.role !== 'Admin' ? router.parseUrl('/shop') : true;
 };
 
