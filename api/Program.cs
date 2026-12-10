@@ -15,6 +15,7 @@ app.MapGet("/api/ready", async (CommerceContext database, CancellationToken toke
         ? Results.Ok(new { status = "ready" })
         : Results.StatusCode(StatusCodes.Status503ServiceUnavailable));
 app.MapAccounts();
+app.MapGet("/api/browse", Browse.Search);
 app.MapCatalog();
 app.Run();
 
