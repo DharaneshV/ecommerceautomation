@@ -28,6 +28,7 @@ with sync_playwright() as playwright:
     page.get_by_label("Keyword").fill("Paging fixture")
     page.get_by_label("Sort by").select_option("price")
     page.get_by_role("button", name="Search").click()
+    expect(page.get_by_text("13 products", exact=True)).to_be_visible()
     expect(page.get_by_role("listitem")).to_have_count(12)
     first_page = set(page.locator("main li a").all_text_contents())
     page.get_by_role("button", name="Next").click()
