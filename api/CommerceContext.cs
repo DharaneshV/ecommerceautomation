@@ -7,6 +7,9 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Account> Accounts => Set<Account>();
 
+    public DbSet<Cart> Carts => Set<Cart>();
+    public DbSet<CartItem> CartItems => Set<CartItem>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         var account = modelBuilder.Entity<Account>();
@@ -16,11 +19,24 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
         account.Property(x => x.Role).HasMaxLength(16);
         account.ToTable(t => t.HasCheckConstraint("CK_Accounts_Role", "Role IN ('Customer', 'Admin')"));
 
+        var cart = modelBuilder.Entity<Cart>();
+        cart.HasKey(x => x.AccountId);
+        cart.Property(x => x.AccountId).ValueGeneratedNever();
+        cart.HasOne<Account>().WithOne().HasForeignKey<Cart>(x => x.AccountId);
+        var line = modelBuilder.Entity<CartItem>();
+        line.HasKey(x => new { x.AccountId, x.ProductId });
+        line.HasOne<Cart>().WithMany().HasForeignKey(x => x.AccountId);
+        line.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId);
+        line.ToTable(t => t.HasCheckConstraint("CK_CartItems_Quantity", "Quantity > 0"));
+
         var category = modelBuilder.Entity<Category>();
         category.Property(item => item.Name).HasMaxLength(100).IsRequired();
         category.HasIndex(item => item.Name).IsUnique();
 
         var product = modelBuilder.Entity<Product>();
+        product.HasIndex(x => new { x.Price, x.Id });
+        product.HasIndex(x => new { x.Name, x.Id });
+        product.ToTable(t => t.HasCheckConstraint("CK_Products_Stock", "Stock >= 0"));
         product.Property(item => item.Name).HasMaxLength(100).IsRequired();
         product.Property(item => item.Price).HasPrecision(12, 2);
         product.HasIndex(item => new { item.CategoryId, item.Name }).IsUnique();
@@ -40,6 +56,7 @@ public sealed class Product
 {
     public int Id { get; set; }
     public required string Name { get; set; }
+    public int Stock { get; set; }
     public decimal Price { get; set; }
     public int CategoryId { get; set; }
 }
