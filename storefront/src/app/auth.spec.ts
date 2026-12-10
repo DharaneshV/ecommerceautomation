@@ -27,9 +27,10 @@ describe('identity navigation', () => {
       expiresAt: new Date(Date.now() + 30000).toISOString() });
     await RouterTestingHarness.create('/products');
     expect(TestBed.inject(Router).url).toBe('/shop');
-    const products = http.expectOne('/api/products');
+    http.expectOne('/api/categories').flush([]);
+    const products = http.expectOne(req => req.url === '/api/browse');
     expect(products.request.headers.get('Authorization')).toBe('Bearer sample');
-    products.flush([]);
+    products.flush({ items: [], total: 0 });
     TestBed.inject(HttpClient).get('https://example.test/resource').subscribe();
     const external = http.expectOne('https://example.test/resource');
     expect(external.request.headers.has('Authorization')).toBe(false);
