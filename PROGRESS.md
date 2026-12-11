@@ -8,7 +8,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | 2 · Catalog | Verified | Create, edit, list and delete categories and products through the UI. Assert database relationships, duplicate names, rejected prices and unknown IDs. |
 | 3 · Identity | Verified | Register and sign in a customer. Verify hashed credentials, token expiry, role-restricted API operations and navigation for both roles. |
 | 4 · Browse and cart | Verified | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
-| 5 · Orders | Planned | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
+| 5 · Orders | Verified | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
 | 6 · Administration | Planned | Adjust stock as an administrator. Check dashboard aggregates against seeded records and reject inconsistent adjustments. |
 | 7 · Regression | Planned | Run customer and admin journeys against SQL Server. Exercise API failures and loading states, review query plans, accessibility and coverage. |
 | 8 · Release review | Planned | Fix recorded regressions, rerun all gates and reproduce setup and both demo journeys from the release notes on a fresh checkout. |
@@ -54,3 +54,16 @@ quantity to three produced 9.75, and removal persisted after reload.
 Stock defaults to zero for existing and newly created products. The database
 fixture supplies available stock for the browser check. Cart edits do not reserve
 or deduct inventory.
+
+### Checkout and orders evidence
+
+Both release builds, 22 API tests and nine Angular tests passed. On disposable
+SQL Server, Chromium submitted an invalid address, a simulated decline and an
+approval from the cart. The decline preserved stock and cart contents. Approval
+cleared the cart and deducted stock. History retained the 3.25 purchase price
+after a catalog edit to 8.00. Cancellation of a placed order with an approved
+payment reversed the simulation and restored stock once. A second cancellation
+returned 409. Two authenticated customers raced for the last unit: one received
+201, the other 409 and retained their cart. The API suite also injected a payment
+insert failure in SQLite and checked rollback of the order, stock and cart.
+[SQL Server and browser verification](https://github.com/DharaneshV/ecommerceautomation/actions/runs/48714414593/job/149745292069).
