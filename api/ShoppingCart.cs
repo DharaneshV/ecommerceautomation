@@ -22,7 +22,7 @@ public static class ShoppingCart
             Change(db, Owner(user), id, null, false));
     }
 
-    private static int Owner(ClaimsPrincipal user) => int.Parse(user.FindFirstValue("sub")!);
+    internal static int Owner(ClaimsPrincipal user) => int.Parse(user.FindFirstValue("sub")!);
 
     private static async Task<IResult> View(CommerceContext db, int owner)
     {
@@ -31,13 +31,18 @@ public static class ShoppingCart
         return Results.Ok(new { items, total = items.Sum(x => x.Subtotal) });
     }
 
+    internal static async Task LockOwner(CommerceContext db, int owner)
+    {
+        // Serialize writes for the same customer, including creation of their first cart.
+        if (db.Database.IsSqlServer())
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT Id FROM Accounts WITH (UPDLOCK, HOLDLOCK) WHERE Id = {owner}");
+    }
+
     private static async Task<IResult> Change(CommerceContext db, int owner, int id, int? quantity, bool add)
     {
         if (quantity <= 0) return Results.BadRequest("Quantity must be positive.");
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        // Serialize writes for the same customer, including creation of their first cart.
-        if (db.Database.IsSqlServer())
-            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT Id FROM Accounts WITH (UPDLOCK, HOLDLOCK) WHERE Id = {owner}");
+        await LockOwner(db, owner);
         var line = await db.CartItems.FindAsync(owner, id);
         if (line is null && !add) return Results.NotFound();
         if (quantity is null) db.Remove(line!);
