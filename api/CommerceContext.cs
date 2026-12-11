@@ -7,6 +7,9 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Account> Accounts => Set<Account>();
 
+    public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<Cart> Carts => Set<Cart>();
     public DbSet<CartItem> CartItems => Set<CartItem>();
 
@@ -18,6 +21,15 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
         account.HasIndex(x => x.NormalizedEmail).IsUnique();
         account.Property(x => x.Role).HasMaxLength(16);
         account.ToTable(t => t.HasCheckConstraint("CK_Accounts_Role", "Role IN ('Customer', 'Admin')"));
+
+        var order = modelBuilder.Entity<Order>();
+        order.HasOne<Account>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
+        order.HasIndex(x => new { x.AccountId, x.Id });
+        order.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.OrderId);
+        order.HasOne(x => x.Payment).WithOne().HasForeignKey<Payment>(x => x.OrderId);
+        var orderItem = modelBuilder.Entity<OrderItem>();
+        orderItem.HasKey(x => new { x.OrderId, x.ProductId });
+        orderItem.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
 
         var cart = modelBuilder.Entity<Cart>();
         cart.HasKey(x => x.AccountId);
