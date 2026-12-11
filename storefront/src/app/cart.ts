@@ -39,6 +39,7 @@ export class CartService {
           <button [disabled]="busy()" (click)="change(service.remove(line.productId))">Remove</button>
           <span>Subtotal {{ line.subtotal | number:'1.2-2' }}</span></li>
       } @empty { <li>Your cart is empty.</li> }</ul><p>Total {{ cart.total | number:'1.2-2' }}</p>
+      @if (cart.items.length) { <a routerLink="/checkout">Checkout</a> }
     } @else { <button (click)="service.reload()">Reload cart</button> }</main>`,
 })
 export class CartPage {
