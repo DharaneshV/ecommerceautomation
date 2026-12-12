@@ -48,3 +48,13 @@ Access tokens expire after 30 minutes. For a persistent deployment, configure
 and serve the application over HTTPS. Without a configured key the API generates
 a process-local key, so restarting it invalidates existing sessions. Role changes
 take effect for newly issued tokens. Signing out clears the browser session.
+
+## Administrator reports
+
+Sales is the sum of approved payment amounts for non-cancelled orders. Product
+sales groups those orders' purchased units and snapshot prices by product ID.
+Reversed payments and cancelled orders contribute zero sales. The order count
+and status breakdown include cancelled orders. Product count covers the entire
+catalog. Customer count covers accounts with the Customer role. Stock alerts
+list zero available units as Out and positive units at or below the reorder
+level as Low. Stock and reorder levels begin at zero for new products.

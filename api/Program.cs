@@ -17,6 +17,7 @@ app.MapGet("/api/ready", async (CommerceContext database, CancellationToken toke
 app.MapAccounts();
 app.MapGet("/api/browse", Browse.Search);
 app.MapAdminInventory();
+app.MapAdminDashboard();
 app.MapOrders();
 app.MapShoppingCart();
 app.MapCatalog();
