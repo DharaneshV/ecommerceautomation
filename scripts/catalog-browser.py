@@ -1,14 +1,82 @@
 """Exercise the catalog UI against the disposable database in the SQL Server job."""
 import os
+import re
+import secrets
 from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ["CHROME_BIN"])
     page = browser.new_page()
-    page.goto("http://127.0.0.1:4200/categories")
+    origin = "http://127.0.0.1:4200"
+    customer_password = secrets.token_urlsafe(30)
+    page.goto(origin + "/categories")
+    expect(page).to_have_url(origin + "/login")
+    page.get_by_role("link", name="Create an account").click()
+    page.get_by_label("Email").fill("customer@example.test")
+    page.get_by_label("Password").fill(customer_password)
+    page.get_by_role("button", name="Create account").click()
+    expect(page.get_by_role("status")).to_contain_text("Account created")
+
+    def sign_in(email, password):
+        expect(page.get_by_role("heading", name="Sign in")).to_be_visible()
+        page.get_by_label("Email").fill(email)
+        page.get_by_label("Password").fill(password)
+        page.get_by_role("button", name="Sign in").click()
+
+    sign_in("customer@example.test", customer_password)
+    expect(page.get_by_role("heading", name="Shop products")).to_be_visible()
+    expect(page.get_by_role("link", name="Categories")).to_have_count(0)
+    page.get_by_label("Keyword").fill("Paging fixture")
+    page.get_by_label("Sort by").select_option("price")
+    page.get_by_role("button", name="Search").click()
+    expect(page.get_by_text("13 products", exact=True)).to_be_visible()
+    expect(page.get_by_role("listitem")).to_have_count(12)
+    first_page = set(page.locator("main li a").all_text_contents())
+    page.get_by_role("button", name="Next").click()
+    expect(page.get_by_role("listitem")).to_have_count(1)
+    assert page.locator("main li a").inner_text() not in first_page
+
+    page.get_by_label("Keyword").fill("notebook")
+    page.get_by_label("Category", exact=True).select_option(label="Browse fixtures")
+    page.get_by_label("Minimum price").fill("3")
+    page.get_by_label("Maximum price").fill("4")
+    page.get_by_label("Sort by").select_option("price-desc")
+    page.get_by_role("button", name="Search").click()
+    page.get_by_role("link", name="Pocket notebook").click()
+    expect(page.get_by_role("heading", name="Pocket notebook")).to_be_visible()
+    for _ in range(2):
+        with page.expect_response(lambda r: "/api/cart/items/" in r.url and r.request.method == "POST" and r.ok):
+            page.get_by_role("button", name="Add to cart").click()
+    page.get_by_role("link", name="View cart").click()
+    expect(page.get_by_role("heading", name="Shopping cart")).to_be_visible()
+    page.reload()
+    expect(page.get_by_role("listitem")).to_have_count(1)
+    expect(page.get_by_label("Quantity")).to_have_value("2")
+    expect(page.get_by_text("Subtotal 6.50", exact=True)).to_be_visible()
+    expect(page.get_by_text("Total 6.50", exact=True)).to_be_visible()
+    page.get_by_label("Quantity").fill("4")
+    page.get_by_role("button", name="Update").click()
+    expect(page.get_by_role("alert")).to_contain_text("stock")
+    page.reload()
+    expect(page.get_by_label("Quantity")).to_have_value("2")
+    expect(page.get_by_text("Total 6.50", exact=True)).to_be_visible()
+    page.get_by_label("Quantity").fill("3")
+    page.get_by_role("button", name="Update").click()
+    expect(page.get_by_text("Total 9.75", exact=True)).to_be_visible()
+    page.get_by_role("button", name="Remove").click()
+    expect(page.get_by_text("Your cart is empty.")).to_be_visible()
+    page.reload()
+    expect(page.get_by_text("Total 0.00", exact=True)).to_be_visible()
+    page.goto(origin + "/categories")
+    expect(page).to_have_url(origin + "/shop")
+    page.get_by_role("button", name="Sign out").click()
+    sign_in("admin@example.test", os.environ["TEST_ADMIN_PASSWORD"])
+    expect(page).to_have_url(origin + "/products")
+    page.get_by_role("link", name="Categories").click()
+    expect(page.get_by_role("heading", name="Categories", exact=True)).to_be_visible()
 
     def row(name):
-        return page.get_by_role("listitem").filter(has_text=name)
+        return page.get_by_role("listitem").filter(has_text=re.compile(r"^\s*" + re.escape(name) + r"(?:\s|$)"))
 
     def click(name):
         page.get_by_role("button", name=name, exact=True).click()
@@ -28,6 +96,7 @@ with sync_playwright() as playwright:
     click("Save category")
     expect(row("Office supplies")).to_have_count(1)
     page.get_by_role("link", name="Products").click()
+    expect(page.get_by_role("heading", name="Products", exact=True)).to_be_visible()
     page.get_by_label("Name", exact=True).fill("Notebook")
     page.get_by_label("Category", exact=True).select_option(label="Office supplies")
     page.get_by_label("Price").fill("-1")
@@ -42,12 +111,15 @@ with sync_playwright() as playwright:
     page.reload()
     expect(row("Notebook")).to_contain_text("5.25")
     page.get_by_role("link", name="Categories").click()
+    expect(page.get_by_role("heading", name="Categories", exact=True)).to_be_visible()
     delete("Office supplies")
     expect(page.get_by_role("alert")).to_contain_text("still has products")
     page.get_by_role("link", name="Products").click()
+    expect(page.get_by_role("heading", name="Products", exact=True)).to_be_visible()
     delete("Notebook")
     expect(row("Notebook")).to_have_count(0)
     page.get_by_role("link", name="Categories").click()
+    expect(page.get_by_role("heading", name="Categories", exact=True)).to_be_visible()
     expect(row("Office supplies")).to_have_count(1)
     delete("Office supplies")
     expect(row("Office supplies")).to_have_count(0)
