@@ -111,6 +111,28 @@ namespace api.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("Inventory", b =>
+                {
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Available")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReorderLevel")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ProductId");
+
+                    b.ToTable("Inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_Inventory_Quantities", "Available >= 0 AND ReorderLevel >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Order", b =>
                 {
                     b.Property<int>("Id")
@@ -212,9 +234,6 @@ namespace api.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
 
-                    b.Property<int>("Stock")
-                        .HasColumnType("int");
-
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId", "Name")
@@ -227,8 +246,6 @@ namespace api.Migrations
                     b.ToTable("Products", t =>
                         {
                             t.HasCheckConstraint("CK_Products_Price", "Price > 0");
-
-                            t.HasCheckConstraint("CK_Products_Stock", "Stock >= 0");
                         });
                 });
 
@@ -256,6 +273,15 @@ namespace api.Migrations
                         .IsRequired();
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("Inventory", b =>
+                {
+                    b.HasOne("Product", null)
+                        .WithOne("Inventory")
+                        .HasForeignKey("Inventory", "ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Order", b =>
@@ -305,6 +331,12 @@ namespace api.Migrations
                     b.Navigation("Items");
 
                     b.Navigation("Payment")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Product", b =>
+                {
+                    b.Navigation("Inventory")
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

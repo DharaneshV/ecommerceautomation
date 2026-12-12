@@ -4,6 +4,7 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
 {
     public DbSet<Category> Categories => Set<Category>();
 
+    public DbSet<Inventory> Inventory => Set<Inventory>();
     public DbSet<Product> Products => Set<Product>();
     public DbSet<Account> Accounts => Set<Account>();
 
@@ -48,7 +49,11 @@ public sealed class CommerceContext(DbContextOptions<CommerceContext> options) :
         var product = modelBuilder.Entity<Product>();
         product.HasIndex(x => new { x.Price, x.Id });
         product.HasIndex(x => new { x.Name, x.Id });
-        product.ToTable(t => t.HasCheckConstraint("CK_Products_Stock", "Stock >= 0"));
+        product.HasOne(x => x.Inventory).WithOne().HasForeignKey<Inventory>(x => x.ProductId);
+        product.Navigation(x => x.Inventory).AutoInclude();
+        var inventory = modelBuilder.Entity<Inventory>();
+        inventory.HasKey(x => x.ProductId);
+        inventory.ToTable(t => t.HasCheckConstraint("CK_Inventory_Quantities", "Available >= 0 AND ReorderLevel >= 0"));
         product.Property(item => item.Name).HasMaxLength(100).IsRequired();
         product.Property(item => item.Price).HasPrecision(12, 2);
         product.HasIndex(item => new { item.CategoryId, item.Name }).IsUnique();
@@ -68,7 +73,17 @@ public sealed class Product
 {
     public int Id { get; set; }
     public required string Name { get; set; }
-    public int Stock { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Inventory Inventory { get; set; } = new();
+    public int Stock => Inventory.Available;
     public decimal Price { get; set; }
     public int CategoryId { get; set; }
+}
+
+public sealed class Inventory
+{
+    public int ProductId { get; set; }
+    public int Available { get; set; }
+    public int ReorderLevel { get; set; }
+    public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 }

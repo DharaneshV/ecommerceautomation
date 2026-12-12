@@ -27,7 +27,7 @@ public static class ShoppingCart
     private static async Task<IResult> View(CommerceContext db, int owner)
     {
         var items = await db.CartItems.Where(x => x.AccountId == owner).OrderBy(x => x.ProductId)
-            .Select(x => new Line(x.ProductId, x.Product.Name, x.Quantity, x.Product.Price, x.Product.Stock)).ToListAsync();
+            .Select(x => new Line(x.ProductId, x.Product.Name, x.Quantity, x.Product.Price, x.Product.Inventory.Available)).ToListAsync();
         return Results.Ok(new { items, total = items.Sum(x => x.Subtotal) });
     }
 

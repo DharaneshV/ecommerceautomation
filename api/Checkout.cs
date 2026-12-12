@@ -36,8 +36,8 @@ public static class Checkout
         {
             if (line.Quantity <= 0) return Results.BadRequest("Invalid cart quantity.");
             var product = db.Products.Where(x => x.Id == line.ProductId);
-            var changed = await product.Where(x => x.Stock >= line.Quantity)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Stock, x => x.Stock - line.Quantity));
+            var changed = await db.Inventory.Where(x => x.ProductId == line.ProductId && x.Available >= line.Quantity)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Available, x => x.Available - line.Quantity).SetProperty(x => x.UpdatedUtc, DateTime.UtcNow));
             if (changed != 1) return Results.Conflict("Insufficient stock. Review your cart.");
             var snapshot = await product.Select(x => new { x.Name, x.Price }).SingleAsync();
             order.Items.Add(new OrderItem { ProductId = line.ProductId, Name = snapshot.Name,
@@ -65,8 +65,9 @@ public static class Checkout
         if (changed == 0) return Results.Conflict("Only placed orders with an approved payment can be cancelled.");
         var items = await db.OrderItems.Where(x => x.OrderId == id).OrderBy(x => x.ProductId).ToListAsync();
         foreach (var item in items)
-            await db.Products.Where(x => x.Id == item.ProductId)
-                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Stock, x => x.Stock + item.Quantity));
+            if (await db.Inventory.Where(x => x.ProductId == item.ProductId && x.Available <= int.MaxValue - item.Quantity)
+                .ExecuteUpdateAsync(u => u.SetProperty(x => x.Available, x => x.Available + item.Quantity).SetProperty(x => x.UpdatedUtc, DateTime.UtcNow)) != 1)
+                return Results.Conflict("Restocking exceeds inventory capacity.");
         await db.Payments.Where(x => x.OrderId == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.Status, "Reversed"));
         await tx.CommitAsync();
         return Results.NoContent();

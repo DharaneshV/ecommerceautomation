@@ -20,8 +20,8 @@ public class CartTests : CommerceTest
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CommerceContext>();
         db.Categories.Add(new Category { Id = 1, Name = "Office" });
-        db.Products.AddRange(new Product { Id = 1, Name = "Pen", Price = 2.15m, Stock = 3, CategoryId = 1 },
-            new Product { Id = 2, Name = "Paper", Price = 1, Stock = 0, CategoryId = 1 });
+        db.Products.AddRange(new Product { Id = 1, Name = "Pen", Price = 2.15m, Inventory = new() { Available = 3 }, CategoryId = 1 },
+            new Product { Id = 2, Name = "Paper", Price = 1, Inventory = new() { Available = 0 }, CategoryId = 1 });
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/cart")).StatusCode);
         await SignIn("first@example.test");

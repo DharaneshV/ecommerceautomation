@@ -24,19 +24,19 @@ public class CheckoutTests : CommerceTest
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CommerceContext>();
         db.Categories.Add(new Category { Id = 1, Name = "Tools" });
-        db.Products.AddRange(new Product { Id = 1, CategoryId = 1, Name = "Pen", Price = 2.75m, Stock = 3 },
-            new Product { Id = 2, CategoryId = 1, Name = "Pad", Price = 1, Stock = 1 });
+        db.Products.AddRange(new Product { Id = 1, CategoryId = 1, Name = "Pen", Price = 2.75m, Inventory = new() { Available = 3 } },
+            new Product { Id = 2, CategoryId = 1, Name = "Pad", Price = 1, Inventory = new() { Available = 1 } });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        Task<int> Stock() => db.Products.Where(x => x.Id == 1).Select(x => x.Stock).SingleAsync();
+        Task<int> Stock() => db.Inventory.Where(x => x.ProductId == 1).Select(x => x.Available).SingleAsync();
         Assert.Equal(HttpStatusCode.BadRequest, (await Place()).StatusCode);
         foreach (var id in new[] { 1, 2 })
             (await client.PostAsJsonAsync($"/api/cart/items/{id}", new { quantity = id == 1 ? 2 : 1 })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await Place(address: " ")).StatusCode);
-        await db.Products.Where(x => x.Id == 2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Stock, 0));
+        await db.Inventory.Where(x => x.ProductId == 2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Available, 0));
         Assert.Equal(HttpStatusCode.Conflict, (await Place()).StatusCode);
         Assert.Equal(3, await Stock());
-        await db.Products.Where(x => x.Id == 2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Stock, 1));
+        await db.Inventory.Where(x => x.ProductId == 2).ExecuteUpdateAsync(u => u.SetProperty(x => x.Available, 1));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Place("decline")).StatusCode);
         Assert.Equal(3, await Stock());
         Assert.Equal(2, await db.CartItems.CountAsync());
