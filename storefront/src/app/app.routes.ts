@@ -1,3 +1,4 @@
+import { InventoryPage, DashboardPage } from './admin';
 import { CheckoutPage, OrderDetail, OrderHistory } from './orders';
 import { CartPage } from './cart';
 import { authGuard } from './auth';
@@ -17,6 +18,8 @@ export const routes: Routes = [
   { path: 'orders/:id', component: OrderDetail, canActivate: [authGuard], data: { customer: true } },
   { path: 'shop', component: Shop, canActivate: [authGuard] },
   { path: 'shop/:id', component: ProductDetails, canActivate: [authGuard] },
+  { path: 'admin/inventory', component: InventoryPage, canActivate: [authGuard], data: { admin: true } },
+  { path: 'admin/dashboard', component: DashboardPage, canActivate: [authGuard], data: { admin: true } },
   { path: 'categories', component: CatalogPage, canActivate: [authGuard], data: { admin: true, resource: 'categories' } },
   { path: 'products', component: CatalogPage, canActivate: [authGuard], data: { admin: true, resource: 'products' } },
 ];

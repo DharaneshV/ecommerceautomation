@@ -8,7 +8,7 @@ import { Auth } from './auth';
     @if (auth.session(); as user) {
       <a routerLink="/shop">Shop</a>
       @if (user.role === 'Customer') { <a routerLink="/cart">Cart</a><a routerLink="/orders">Orders</a> }
-      @if (user.role === 'Admin') { <a routerLink="/categories">Categories</a><a routerLink="/products">Products</a> }
+      @if (user.role === 'Admin') { <a routerLink="/admin/dashboard">Dashboard</a><a routerLink="/admin/inventory">Inventory</a><a routerLink="/categories">Categories</a><a routerLink="/products">Products</a> }
       <button (click)="auth.logout()">Sign out</button>
     } @else { <a routerLink="/login">Sign in</a><a routerLink="/register">Register</a> }
     </nav><router-outlet />`,
