@@ -5,7 +5,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
+import { BehaviorSubject, catchError, of, startWith, switchMap } from 'rxjs';
 import { CartService } from './cart';
 
 interface Receipt { id: number; total: number; status: string }
@@ -80,11 +80,16 @@ export class CheckoutPage {
     <ul>@for (order of orders; track order.id) {
       <li><a [routerLink]="['/orders', order.id]">Order #{{ order.id }}</a> · {{ order.status }} · {{ order.total | number:'1.2-2' }}</li>
     } @empty { <li>No orders yet.</li> }</ul>
-  } @if (error()) { <p role="alert">{{ error() }}</p> }</main>`,
+  } @else if (error()) { <p role="alert">{{ error() }}</p><button (click)="load()">Retry order history</button>
+  } @else { <p role="status">Loading order history…</p> }</main>`,
 })
 export class OrderHistory {
+  private readonly service = inject(OrderService);
+  private readonly reads = new BehaviorSubject<void>(undefined);
   readonly error = signal('');
-  readonly history = inject(OrderService).history().pipe(catchError(err => { this.error.set(message(err)); return of(null); }));
+  readonly history = this.reads.pipe(switchMap(() => this.service.history().pipe(
+    startWith(null), catchError(err => { this.error.set(message(err)); return of(null); }))));
+  load() { this.error.set(''); this.reads.next(); }
 }
 
 @Component({
@@ -99,7 +104,8 @@ export class OrderHistory {
       @if (order.status === 'Placed' && order.payment.status === 'Approved') {
         <button [disabled]="busy()" (click)="cancel(order.id)">Cancel order</button>
       }
-    } @if (error()) { <p role="alert">{{ error() }}</p> }</main>`,
+    } @else if (!error()) { <p role="status">Loading order…</p> }
+    @if (error()) { <p role="alert">{{ error() }}</p><button (click)="reload()">Reload order</button> }</main>`,
 })
 export class OrderDetail {
   private readonly route = inject(ActivatedRoute);
@@ -112,6 +118,7 @@ export class OrderDetail {
   readonly detail = this.route.paramMap.pipe(switchMap(params => this.refresh.pipe(
     switchMap(() => this.service.detail(Number(params.get('id'))).pipe(
       catchError(err => { this.error.set(message(err)); return of(null); }))))));
+  reload() { this.error.set(''); this.refresh.next(); }
   cancel(id: number) {
     this.busy.set(true); this.error.set('');
     this.service.cancel(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
