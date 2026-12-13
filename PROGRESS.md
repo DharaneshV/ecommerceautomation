@@ -10,7 +10,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | 4 · Browse and cart | Verified | Search, filter, sort and page a catalog fixture. Add, change and remove cart lines. Test totals, repeated additions and stock limits. |
 | 5 · Orders | Verified | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
 | 6 · Administration | Verified | Adjust stock as an administrator. Check dashboard aggregates against seeded records and reject inconsistent adjustments. |
-| 7 · Regression | Planned | Run customer and admin journeys against SQL Server. Exercise API failures and loading states, review query plans, accessibility and coverage. |
+| 7 · Regression | Verified for available workflows; release gap below | Run customer and admin journeys against SQL Server. Exercise API failures and loading states, review query plans, accessibility and coverage. |
 | 8 · Release review | Planned | Fix recorded regressions, rerun all gates and reproduce setup and both demo journeys from the release notes on a fresh checkout. |
 
 ### Foundation run evidence
@@ -80,3 +80,40 @@ cancellation regressions passed. In a synchronized last-unit race, the admin
 reduction returned 204 and checkout returned 409. Stock finished at zero, with
 the customer's cart preserved and no order created.
 [SQL Server and Chromium evidence](https://github.com/DharaneshV/ecommerceautomation/actions/runs/48931590403/job/150494917763).
+
+### Regression evidence and release gap
+
+Starting revision: `f0961a1ba2dd0424cc3c0d0bcba2b697dd19eed2`.
+Both release builds passed. The 26 WebApplicationFactory tests run through HTTP
+with SQLite relational fixtures. They cover valid and expired sessions, malformed
+input, invalid credentials, anonymous and wrong-role requests, customer ownership,
+stock conflicts and transactional rollback. A forced payment-write failure returned
+a generic 500 problem with a request reference and preserved the cart and stock.
+Authorization challenges omit token diagnostics. Error logs use route templates,
+status or exception type, and request references. The Angular proxy keeps requests
+same-origin. An unconfigured origin received no CORS grant. Customer APIs select
+the owner from the authenticated identity and calculate prices from persisted data.
+
+The 12 Angular tests include guard and bearer-interceptor behavior, failed
+checkout, and order-history loading, empty and recovery states. Local coverage:
+API assembly excluding generated migrations, 416/430 lines (96.74%) and 179/220
+branches (81.36%) with Coverlet; Angular app TypeScript excluding specs, 272/358
+lines (75.97%) and 236/326 branches (72.39%) with Vitest V8. Browser runs are
+separate from these coverage measurements.
+
+Disposable SQL Server 2022 and Chromium exercised registration, sign-in, catalog
+search, cart, checkout, history, cancellation and administrator catalog, inventory
+and dashboard workflows. The last-unit races and stock backfill ran again.
+At a 360px viewport, a simulated history-read failure exposed the request
+reference. Keyboard activation retried the GET, restored the list, produced no
+horizontal overflow on that screen and left the order count at one.
+
+Database checks found trusted, enabled foreign keys and checks, complete inventory
+rows, and consistent order-line and payment totals. With 512 additional synthetic
+products, the estimated price-range plan used a clustered scan and a top-12
+sort by price and ID. Production-scale latency and full accessibility conformance
+were outside this regression. [Regression CI](https://github.com/DharaneshV/ecommerceautomation/actions/runs/49067671382).
+
+**Open Day 8 release criterion:** Administrator Manage Orders has no route or
+navigation entry. Its lifecycle workflow could not be exercised. Customer order
+history, customer cancellation and dashboard aggregates were verified separately.
