@@ -23,6 +23,10 @@ public static class ApiFailures
         app.UseStatusCodePages(async page =>
         {
             var context = page.HttpContext;
+            if (context.Response.StatusCode is 401 or 403)
+                app.Logger.LogInformation("Access denied with {StatusCode} for {Route}; request {RequestId}",
+                    context.Response.StatusCode, (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText,
+                    context.TraceIdentifier);
             await Results.Problem(statusCode: context.Response.StatusCode).ExecuteAsync(context);
         });
     }

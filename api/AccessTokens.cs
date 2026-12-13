@@ -20,6 +20,7 @@ public sealed class AccessTokens(SymmetricSecurityKey key, TimeProvider clock)
         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
             options.MapInboundClaims = false;
+            options.IncludeErrorDetails = false;
             options.TokenValidationParameters = new()
             {
                 ValidIssuer = Issuer, ValidAudience = Audience, IssuerSigningKey = key,

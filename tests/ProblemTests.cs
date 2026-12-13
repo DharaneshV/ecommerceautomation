@@ -31,6 +31,6 @@ public class ProblemTests : CommerceTest
         var response = await client.GetAsync("/api/admin/dashboard");
         await ReadProblem(response, HttpStatusCode.Unauthorized);
         Assert.False(response.Headers.Contains("Access-Control-Allow-Origin"));
-        Assert.Contains(response.Headers.WwwAuthenticate, header => header.Scheme == "Bearer");
+        Assert.Contains(response.Headers.WwwAuthenticate, header => header.Scheme == "Bearer" && header.Parameter == null);
     }
 }
