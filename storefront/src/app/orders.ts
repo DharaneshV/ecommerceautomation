@@ -1,3 +1,4 @@
+import { problemMessage } from './problem';
 import { Component, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { AsyncPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
@@ -23,7 +24,7 @@ export class OrderService {
   cancel(id: number) { return this.http.post<void>('/api/orders/' + id + '/cancel', {}); }
 }
 function message(error: HttpErrorResponse) {
-  return typeof error.error === 'string' ? error.error : 'Request failed. Check order history before retrying.';
+  return problemMessage(error, 'Request failed. Check order history before retrying.');
 }
 
 @Component({

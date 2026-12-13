@@ -17,18 +17,18 @@ public static class AdminInventory
         group.MapGet("/", (CommerceContext db) => Rows(db).ToListAsync());
         group.MapPost("/{id:int}/adjust", async (int id, Adjustment input, CommerceContext db) =>
         {
-            if (input.Delta == 0) return Results.BadRequest("Enter a nonzero adjustment.");
+            if (input.Delta == 0) return Results.Problem(statusCode: 400, detail: "Enter a nonzero adjustment.");
             var item = db.Inventory.Where(x => x.ProductId == id);
             var count = await item.Where(x => (long)x.Available + input.Delta >= 0 &&
                 (long)x.Available + input.Delta <= int.MaxValue)
                 .ExecuteUpdateAsync(u => u.SetProperty(x => x.Available, x => x.Available + input.Delta)
                     .SetProperty(x => x.UpdatedUtc, DateTime.UtcNow));
             if (count == 1) return Results.NoContent();
-            return await item.AnyAsync() ? Results.Conflict("Adjustment exceeds available stock or capacity.") : Results.NotFound();
+            return await item.AnyAsync() ? Results.Problem(statusCode: 409, detail: "Adjustment exceeds available stock or capacity.") : Results.NotFound();
         });
         group.MapPut("/{id:int}/threshold", async (int id, Threshold input, CommerceContext db) =>
         {
-            if (input.ReorderLevel < 0) return Results.BadRequest("Reorder level must be nonnegative.");
+            if (input.ReorderLevel < 0) return Results.Problem(statusCode: 400, detail: "Reorder level must be nonnegative.");
             var count = await db.Inventory.Where(x => x.ProductId == id)
                 .ExecuteUpdateAsync(u => u.SetProperty(x => x.ReorderLevel, input.ReorderLevel)
                     .SetProperty(x => x.UpdatedUtc, DateTime.UtcNow));

@@ -1,3 +1,4 @@
+import { problemMessage } from './problem';
 import { Component, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
@@ -56,7 +57,7 @@ export class InventoryPage {
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({ next: () => this.load(), error: err => this.fail(err) });
   }
   private fail(err: HttpErrorResponse) {
-    this.busy.set(false); this.error.set(typeof err.error === 'string' ? err.error : 'Inventory request failed.');
+    this.busy.set(false); this.error.set(problemMessage(err, 'Inventory request failed.'));
   }
 }
 

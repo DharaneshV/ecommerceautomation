@@ -1,3 +1,4 @@
+import { problemMessage } from './problem';
 import { Component, Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { AsyncPipe, DecimalPipe } from '@angular/common';
@@ -52,7 +53,7 @@ export class CartPage {
     request.pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => this.busy.set(false),
       error: (e: HttpErrorResponse) => {
-        this.error.set(typeof e.error === 'string' ? e.error : 'Could not update the cart.');
+        this.error.set(problemMessage(e, 'Could not update the cart.'));
         this.busy.set(false);
       },
     });

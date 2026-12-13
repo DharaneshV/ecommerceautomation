@@ -7,7 +7,7 @@ public static class Browse
     {
         if (page < 1 || pageSize is < 1 or > 100 || (long)(page - 1) * pageSize > int.MaxValue
             || minPrice < 0 || maxPrice < 0 || minPrice > maxPrice)
-            return Results.BadRequest("Invalid page or price range.");
+            return Results.Problem(statusCode: 400, detail: "Invalid page or price range.");
         var query = db.Products.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(keyword)) query = query.Where(p => p.Name.Contains(keyword.Trim()));
         if (categoryId.HasValue) query = query.Where(p => p.CategoryId == categoryId);
@@ -21,7 +21,7 @@ public static class Browse
             "price-desc" => query.OrderByDescending(p => (double)p.Price),
             _ => null
         };
-        if (ordered is null) return Results.BadRequest("Unknown sort order.");
+        if (ordered is null) return Results.Problem(statusCode: 400, detail: "Unknown sort order.");
         var total = await query.CountAsync();
         var items = await ordered.ThenBy(p => p.Id).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
         return Results.Ok(new { total, items });

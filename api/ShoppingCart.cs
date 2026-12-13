@@ -40,7 +40,7 @@ public static class ShoppingCart
 
     private static async Task<IResult> Change(CommerceContext db, int owner, int id, int? quantity, bool add)
     {
-        if (quantity <= 0) return Results.BadRequest("Quantity must be positive.");
+        if (quantity <= 0) return Results.Problem(statusCode: 400, detail: "Quantity must be positive.");
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         await LockOwner(db, owner);
         var line = await db.CartItems.FindAsync(owner, id);
@@ -51,7 +51,7 @@ public static class ShoppingCart
             var product = await db.Products.FindAsync(id);
             if (product is null) return Results.NotFound();
             var next = (long)quantity.Value + (add ? line?.Quantity ?? 0 : 0);
-            if (next > product.Stock) return Results.Conflict("Quantity exceeds available stock.");
+            if (next > product.Stock) return Results.Problem(statusCode: 409, detail: "Quantity exceeds available stock.");
             if (line is null)
             {
                 if (!await db.Carts.AnyAsync(x => x.AccountId == owner)) db.Carts.Add(new Cart { AccountId = owner });

@@ -20,7 +20,7 @@ public static class Accounts
         var email = input.Email?.Trim();
         if (email is not { Length: > 0 and <= 254 } || !MailAddress.TryCreate(email, out var parsed)
             || parsed.Address != email || input.Password is not { Length: >= 12 and <= 128 })
-            return Results.BadRequest("Enter a valid email and a password of 12 to 128 characters.");
+            return Results.Problem(statusCode: 400, detail: "Enter a valid email and a password of 12 to 128 characters.");
         var normalized = email.ToUpperInvariant();
         if (await db.Accounts.AnyAsync(x => x.NormalizedEmail == normalized)) return Duplicate();
         var account = new Account { Email = email, NormalizedEmail = normalized, PasswordHash = "" };
@@ -42,5 +42,5 @@ public static class Accounts
         return Results.Ok(tokens.Issue(account));
     }
 
-    private static IResult Duplicate() => Results.Conflict("Registration could not be completed with this email.");
+    private static IResult Duplicate() => Results.Problem(statusCode: 409, detail: "Registration could not be completed with this email.");
 }

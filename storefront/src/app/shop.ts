@@ -1,3 +1,4 @@
+import { problemMessage } from './problem';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Auth } from './auth';
 import { CartService } from './cart';
@@ -76,7 +77,7 @@ export class ProductDetails {
     this.busy.set(true);
     this.cart.add(id).pipe(takeUntilDestroyed(this.destroy)).subscribe({
       next: () => { this.message.set('Added to cart.'); this.busy.set(false); },
-      error: e => { this.message.set(typeof e.error === 'string' ? e.error : 'Could not add item.'); this.busy.set(false); },
+      error: e => { this.message.set(problemMessage(e, 'Could not add item.')); this.busy.set(false); },
     });
   }
   private readonly http = inject(HttpClient);
