@@ -14,7 +14,7 @@ public sealed class RoleTests : CommerceTest
             var body = new { name = "Item", price = 1, categoryId = 1 };
             var path = "/api/" + resource;
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
-            Assert.Equal(expected, (await client.PostAsJsonAsync(path, body)).StatusCode);
+            await ProblemTests.ReadProblem(await client.PostAsJsonAsync(path, body), expected);
             Assert.Equal(expected, (await client.PutAsJsonAsync(path + "/1", body)).StatusCode);
             Assert.Equal(expected, (await client.DeleteAsync(path + "/1")).StatusCode);
         }

@@ -47,12 +47,11 @@ public class CheckoutTests : CommerceTest
             CREATE TRIGGER RejectPayment BEFORE INSERT ON Payments
             BEGIN SELECT RAISE(ABORT, 'test payment persistence failure'); END;
             """);
-        var failure = await Record.ExceptionAsync(async () =>
-        {
-            var response = await Place();
-            Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        });
-        if (failure is not null) Assert.IsType<DbUpdateException>(failure);
+        var failure = await ProblemTests.ReadProblem(await Place(), HttpStatusCode.InternalServerError);
+        Assert.Equal("Internal Server Error", failure.GetProperty("title").GetString());
+        Assert.DoesNotContain("payment persistence failure", failure.ToString());
+        Assert.DoesNotContain("Market Street", failure.ToString());
+        Assert.DoesNotContain("DbUpdateException", failure.ToString());
         Assert.Equal(3, await Stock());
         Assert.Equal(2, await db.CartItems.CountAsync());
         Assert.False(await db.Orders.AnyAsync());

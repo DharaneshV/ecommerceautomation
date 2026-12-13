@@ -33,7 +33,8 @@ public class CartTests : CommerceTest
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/cart/items/2", new { quantity = 1 })).StatusCode);
         foreach (var quantity in new[] { 1, 2 }) (await client.PostAsJsonAsync(path, new { quantity })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync(path, new { quantity = int.MaxValue })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await client.PutAsJsonAsync(path, new { quantity = 4 })).StatusCode);
+        var conflict = await ProblemTests.ReadProblem(await client.PutAsJsonAsync(path, new { quantity = 4 }), HttpStatusCode.Conflict);
+        Assert.Contains("stock", conflict.GetProperty("detail").GetString());
         var cart = await client.GetFromJsonAsync<JsonElement>("/api/cart");
         Assert.Equal(6.45m, cart.GetProperty("total").GetDecimal());
         var line = Assert.Single(cart.GetProperty("items").EnumerateArray());
