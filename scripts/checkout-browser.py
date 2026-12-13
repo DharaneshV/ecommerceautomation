@@ -77,6 +77,26 @@ with sync_playwright() as browser_api:
     page.get_by_role("link", name="Order #").click()
     expect(page.get_by_role("listitem")).to_contain_text("at 3.25")
     expect(page.get_by_text("Total 3.25", exact=True)).to_be_visible()
+    # Exercise a transient read failure in the rendered storefront; checkout has already succeeded.
+    page.set_viewport_size({"width": 360, "height": 780})
+    history_reads = []
+    def unavailable_once(route):
+        history_reads.append(route.request.method)
+        route.fulfill(status=503, content_type="application/problem+json",
+                      body=json.dumps({"status":503, "requestId":"browser-fixture"}))
+    page.route("**/api/orders", unavailable_once, times=1)
+    page.get_by_role("link", name="Order history", exact=True).click()
+    expect(page.get_by_role("alert")).to_contain_text("browser-fixture")
+    retry = page.get_by_role("button", name="Retry order history")
+    retry.focus()
+    expect(retry).to_be_focused()
+    with page.expect_request(lambda r: r.url.endswith("/api/orders") and r.method == "GET"):
+        retry.press("Enter")
+    page.get_by_role("link", name="Order #").wait_for()
+    assert history_reads == ["GET"]
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert len(request("/orders", token)[1]) == 1
+    page.get_by_role("link", name="Order #").click()
     order_id = request("/orders", token)[1][0]["id"]
     page.get_by_role("button", name="Cancel order").click()
     expect(page.get_by_text("Payment: Reversed")).to_be_visible()
@@ -136,6 +156,8 @@ with sync_playwright() as browser_api:
     expect(row).to_contain_text("Available: 1 · Low")
     page.get_by_role("link", name="Dashboard").click()
     expect(page.get_by_text("Sales: 1.00", exact=True)).to_be_visible()
+    admin_orders = page.get_by_role("navigation").get_by_role("link", name="Manage Orders", exact=True)
+    print("Admin Manage Orders navigation links:", admin_orders.count())
     expect(page.get_by_text("Orders: 2", exact=True)).to_be_visible()
     expect(page.get_by_text("Pocket notebook · Low · Available: 1 · Reorder level: 1")).to_be_visible()
     browser.close()

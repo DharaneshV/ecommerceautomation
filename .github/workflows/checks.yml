@@ -131,3 +131,5 @@ jobs:
             IF NOT EXISTS (SELECT 1 FROM dbo.Accounts WHERE NormalizedEmail='CUSTOMER@EXAMPLE.TEST'
               AND Role='Customer' AND LEN(PasswordHash)>64)
               THROW 50003, 'Missing persisted customer password hash', 1;"
+          docker cp scripts/regression-review.sql commerce-sql:/tmp/regression-review.sql
+          sql -d CommerceCheck -i /tmp/regression-review.sql
