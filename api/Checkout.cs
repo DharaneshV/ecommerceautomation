@@ -9,16 +9,32 @@ public static class Checkout
     {
         var orders = app.MapGroup("/api/orders").RequireAuthorization(p => p.RequireRole("Customer"));
         orders.MapPost("/", Place);
-        orders.MapGet("/", (CommerceContext db, ClaimsPrincipal user) => db.Orders.AsNoTracking()
-            .Where(x => x.AccountId == ShoppingCart.Owner(user)).OrderByDescending(x => x.Id)
-            .Select(x => new { x.Id, x.Status, x.Total, x.CreatedUtc, PaymentStatus = x.Payment.Status }).ToListAsync());
-        orders.MapGet("/{id:int}", async (CommerceContext db, ClaimsPrincipal user, int id) =>
+        orders.MapGet("/", (CommerceContext db, ClaimsPrincipal user) =>
+            List(db.Orders.Where(x => x.AccountId == ShoppingCart.Owner(user))));
+        orders.MapGet("/{id:int}", (CommerceContext db, ClaimsPrincipal user, int id) =>
+            Detail(db.Orders.Where(x => x.AccountId == ShoppingCart.Owner(user)), id));
+        orders.MapPost("/{id:int}/cancel", (CommerceContext db, ClaimsPrincipal user, int id) =>
+            Cancel(db, ShoppingCart.Owner(user), id));
+
+        var admin = app.MapGroup("/api/admin/orders").RequireAuthorization(p => p.RequireRole("Admin"));
+        admin.MapGet("/", (CommerceContext db) => List(db.Orders));
+        admin.MapGet("/{id:int}", (CommerceContext db, int id) => Detail(db.Orders, id));
+        admin.MapPost("/{id:int}/cancel", async (CommerceContext db, int id) =>
         {
-            var order = await db.Orders.AsNoTracking().Include(x => x.Items).Include(x => x.Payment)
-                .SingleOrDefaultAsync(x => x.AccountId == ShoppingCart.Owner(user) && x.Id == id);
-            return order is null ? Results.NotFound() : Results.Ok(order);
+            var owner = await db.Orders.Where(o => o.Id == id).Select(o => (int?)o.AccountId).SingleOrDefaultAsync();
+            return owner.HasValue ? await Cancel(db, owner.Value, id) : Results.NotFound();
         });
-        orders.MapPost("/{id:int}/cancel", Cancel);
+    }
+
+    private static async Task<IResult> List(IQueryable<Order> orders) => Results.Ok(await orders
+        .OrderByDescending(x => x.Id)
+        .Select(x => new { x.Id, x.Status, x.Total, x.CreatedUtc, PaymentStatus = x.Payment.Status }).ToListAsync());
+
+    private static async Task<IResult> Detail(IQueryable<Order> orders, int id)
+    {
+        var order = await orders.AsNoTracking().Include(x => x.Items).Include(x => x.Payment)
+            .SingleOrDefaultAsync(x => x.Id == id);
+        return order is null ? Results.NotFound() : Results.Ok(order);
     }
 
     private static async Task<IResult> Place(CommerceContext db, ClaimsPrincipal user, Input input)
@@ -53,9 +69,8 @@ public static class Checkout
         return Results.Created($"/api/orders/{order.Id}", new { order.Id, order.Total, order.Status });
     }
 
-    private static async Task<IResult> Cancel(CommerceContext db, ClaimsPrincipal user, int id)
+    private static async Task<IResult> Cancel(CommerceContext db, int owner, int id)
     {
-        var owner = ShoppingCart.Owner(user);
         await using var tx = await db.Database.BeginTransactionAsync();
         await ShoppingCart.LockOwner(db, owner);
         var owned = db.Orders.Where(x => x.Id == id && x.AccountId == owner);
