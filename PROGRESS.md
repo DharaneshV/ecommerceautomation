@@ -1,6 +1,6 @@
 # Revision milestones
 
-Run one milestone at a time. Days indicate sequence. The owner-approved sprint schedule is active.
+Run one milestone at a time. Days indicate sequence. Day 8 completes the final planned occurrence.
 
 | Day | State | Acceptance evidence required |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Run one milestone at a time. Days indicate sequence. The owner-approved sprint s
 | 5 · Orders | Verified | Submit a validated checkout, simulate payment success and decline, and inspect order history. Test rollback, cancellation and persisted totals. |
 | 6 · Administration | Verified | Adjust stock as an administrator. Check dashboard aggregates against seeded records and reject inconsistent adjustments. |
 | 7 · Regression | Verified for available workflows; release gap below | Run customer and admin journeys against SQL Server. Exercise API failures and loading states, review query plans, accessibility and coverage. |
-| 8 · Release review | Planned | Fix recorded regressions, rerun all gates and reproduce setup and both demo journeys from the release notes on a fresh checkout. |
+| 8 · Release review | Verified | Fix recorded regressions, rerun all gates and reproduce setup and both demo journeys from the release notes on a fresh checkout. |
 
 ### Foundation run evidence
 
@@ -114,6 +114,23 @@ products, the estimated price-range plan used a clustered scan and a top-12
 sort by price and ID. Production-scale latency and full accessibility conformance
 were outside this regression. [Regression CI](https://github.com/DharaneshV/ecommerceautomation/actions/runs/49067671382).
 
-**Open Day 8 release criterion:** Administrator Manage Orders has no route or
+**Gap recorded at the end of Day 7 (closed below).** Administrator Manage Orders has no route or
 navigation entry. Its lifecycle workflow could not be exercised. Customer order
 history, customer cancellation and dashboard aggregates were verified separately.
+
+### Day 8 release review
+
+Starting branch commit: `f8c75454f3a453d1e744ed2fd461cfe5d9dc9bfb`.
+Administrators can open Manage Orders, inspect an order and cancel an eligible
+Placed/Approved order. Customer ownership checks still apply to customer routes.
+Both roles use the same transaction for cancellation, payment reversal and
+restocking. Shipping and other status transitions are unsupported.
+
+The [six release gates](https://github.com/DharaneshV/ecommerceautomation/actions/runs/49213389380)
+passed, including independent Chromium journeys on a fresh SQL Server installation
+and on an upgraded nonempty database. Competing customer and administrator
+cancellations returned one success and one conflict, with one stock restoration.
+Browser checks covered the customer's updated history and the dashboard's revised
+sales total. See the [setup instructions](README.md) and [two-role demo](docs/demo/README.md).
+The embedded screenshots came from a synthetic local browser session with SQLite.
+The SQL Server workflow captures separate screenshots as a run artifact.
