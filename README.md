@@ -1,60 +1,78 @@
 # E-Commerce Order Management System
 
-A .NET 10 API and Angular standalone client for an incremental order-management project.
-The overview reports API liveness. The Categories and Products pages support creating,
-listing, editing and deleting catalog records. Configure the database before using either page.
-Category names are unique. Product names are unique within each category. Move or delete
-a category’s products before deleting it. Prices must be positive with at most two decimal places.
+Customers browse a catalog, maintain a persistent cart, simulate checkout and review or cancel their orders. Administrators manage the catalog, inventory, sales reports and eligible order cancellations. Start with the [two-role demo and screenshots](docs/demo/README.md).
 
-## Run locally
+The API uses ASP.NET Core 10, EF Core 10, SQL Server 2022, password hashing and signed JWTs. The Angular 21 standalone storefront uses reactive forms, Signals and RxJS. xUnit exercises HTTP endpoints, Vitest exercises Angular, and Playwright drives Chromium against disposable SQL Server.
 
-Install the .NET 10 SDK and Node 24 with npm. From the repository root:
+## Run from a clean checkout
 
-```sh
+Use Bash, Git, Docker with Linux containers capable of running SQL Server 2022, the .NET 10 SDK, Node 24, npm, OpenSSL and curl. Use fresh database storage and available ports 1433, 5070 and 4200. For the exact review snapshot, use the head SHA shown on [draft PR #3](https://github.com/DharaneshV/ecommerceautomation/pull/3).
+
+```bash
+git clone --branch automation/sprint https://github.com/DharaneshV/ecommerceautomation.git
+cd ecommerceautomation
+git rev-parse HEAD
+# Optional: git switch --detach <reviewed-head-sha>
+
+export MSSQL_SA_PASSWORD="Aa1!$(openssl rand -hex 24)"
+export Auth__SigningKey="$(openssl rand -base64 32)"
+docker run -d --rm --name commerce-demo -p 127.0.0.1:1433:1433 \
+  -e ACCEPT_EULA=Y -e MSSQL_PID=Developer -e MSSQL_SA_PASSWORD \
+  mcr.microsoft.com/mssql/server:2022-latest
+export SQLCMDPASSWORD="$MSSQL_SA_PASSWORD"
+sql() { docker exec -e SQLCMDPASSWORD commerce-demo /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b "$@"; }
+for attempt in {1..60}; do sql -Q 'SELECT 1' >/dev/null 2>&1 && break; sleep 2; done
+sql -Q 'SELECT @@VERSION'
+
+export ConnectionStrings__Commerce="Server=127.0.0.1;Database=CommerceDemo;User ID=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
+dotnet restore api
+dotnet tool restore
+dotnet ef database update --project api
 dotnet run --project api --no-launch-profile --urls http://127.0.0.1:5070
 ```
 
-In a second terminal run `cd storefront && npm ci && npm start` and open
-http://localhost:4200. The development server proxies requests under /api to the API.
+In a second terminal, from the same checkout:
 
-To use SQL Server, set `ConnectionStrings__Commerce` privately for the migration
-and API processes. Use an empty project database and a login authorized to apply
-schema changes. Run `dotnet tool restore` and `dotnet ef database update --project api`.
-The first migration creates Categories with an integer key and a unique name.
-GET /api/health returns online while GET /api/ready returns HTTP 200 when the database
-is reachable and HTTP 503 when unavailable.
+```bash
+curl -fsS http://127.0.0.1:5070/api/ready
+cd storefront
+npm ci
+npm start
+```
 
-## Independent checks
+Open **http://localhost:4200**. The Angular development server proxies `/api/**` to port 5070. Readiness returns HTTP 200 with `{"status":"ready"}` when the configured database is reachable. A fresh database has no accounts or catalog data. Follow the walkthrough to populate it. To discard this local demo after evaluation, stop both development processes and run `docker stop commerce-demo`; the disposable container has no persistent volume.
 
-| Gate | Command from the repository root |
+| Environment variable | Purpose |
 | --- | --- |
-| API build | `dotnet build api -c Release` |
-| API tests | `dotnet test tests -c Release` |
-| Client build | `cd storefront && npm ci && npm run build` |
-| Client tests | `cd storefront && npm ci && npm test -- --watch=false` |
+| `ConnectionStrings__Commerce` | SQL Server connection used by the API and migration process. For another server, supply its server, database, login and private password. The loopback demo uses a self-signed certificate. |
+| `Auth__SigningKey` | Base64-encoded key of at least 32 random bytes. Keep it private and stable across processes that validate the same tokens. Without it, an API restart invalidates sessions. |
+| `MSSQL_SA_PASSWORD`, `SQLCMDPASSWORD` | Disposable SQL Server container and local administration only. The commands generate a fresh password per demo. |
 
-See [the milestone tracker](PROGRESS.md) and [coding-agent instructions](AGENTS.md).
+## API guide
 
-## Identity
+Paths below are relative to `/api`. For authenticated requests use the login response's access token in the `Authorization: Bearer <token>` header. Tokens expire after 30 minutes. Registration always creates a Customer. Error bodies use ProblemDetails with a request reference.
 
-Register through the storefront using an email and a password of 12 to 128
-characters. Customer sign-in opens the shop. Administrators can also manage
-categories and products. Public registration always assigns Customer. To provision
-an administrator, an authorized database operator can change the role of a verified
-account to Admin before its next sign-in.
+| Access | Operations |
+| --- | --- |
+| Public | `GET /health`, `GET /ready`; `POST /auth/register` and `POST /auth/login` with email and password; authenticated users can call `GET /auth/me`. |
+| Catalog reads | `GET /categories`, `/categories/{id}`, `/products`, `/products/{id}`; `GET /browse` accepts keyword, categoryId, minPrice, maxPrice, sort, page and pageSize. Sort values are name, name-desc, price and price-desc. |
+| Admin catalog | POST a category or product to its collection; PUT or DELETE by ID. Products require a name, positive price with at most two decimals, and an existing categoryId. |
+| Customer cart | `GET /cart`; POST or PUT `/cart/items/{productId}` with a positive quantity to add or replace a line quantity; DELETE removes it. Prices and ownership come from the server. |
+| Customer orders | `POST /orders` with deliveryAddress (8–300 trimmed characters) and simulation (approve or decline); `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel`. History and details are scoped to the signed-in customer. |
+| Admin inventory | `GET /admin/inventory`; `POST /admin/inventory/{id}/adjust` with signed delta; `PUT /admin/inventory/{id}/threshold` with nonnegative reorderLevel. |
+| Admin dashboard | `GET /admin/dashboard` returns totals, order counts by status, product sales and inventory alerts. |
+| Admin orders | `GET /admin/orders`, `GET /admin/orders/{id}`, `POST /admin/orders/{id}/cancel`. Only Placed orders with Approved payments can move to Cancelled/Reversed. A stale or repeated cancellation returns 409. Shipping, arbitrary status edits and real payment processing are unsupported. |
 
-Access tokens expire after 30 minutes. For a persistent deployment, configure
-`Auth__SigningKey` privately with at least 32 random bytes encoded in Base64
-and serve the application over HTTPS. Without a configured key the API generates
-a process-local key, so restarting it invalidates existing sessions. Role changes
-take effect for newly issued tokens. Signing out clears the browser session.
+Sales sums approved payments on non-cancelled orders. Product sales use purchased quantities and purchase-time prices. Order counts include cancelled orders. Customer counts exclude administrators. Stock alerts distinguish zero stock from positive stock at or below the reorder level.
 
-## Administrator reports
+## Verification
 
-Sales is the sum of approved payment amounts for non-cancelled orders. Product
-sales groups those orders' purchased units and snapshot prices by product ID.
-Reversed payments and cancelled orders contribute zero sales. The order count
-and status breakdown include cancelled orders. Product count covers the entire
-catalog. Customer count covers accounts with the Customer role. Stock alerts
-list zero available units as Out and positive units at or below the reorder
-level as Low. Stock and reorder levels begin at zero for new products.
+From the repository root run the checks below. Each SQL Server job starts from a fresh checkout of the PR head. One migrates an empty database directly to the latest schema. The other seeds a nonempty prior schema and verifies inventory backfill before running the same browser journeys and integrity checks.
+
+```bash
+dotnet build api -c Release
+dotnet test tests -c Release
+(cd storefront && npm ci && npm run build && npm test -- --watch=false)
+```
+
+See the [CI workflow](.github/workflows/checks.yml), [milestone evidence](PROGRESS.md) and [agent instructions](AGENTS.md).
