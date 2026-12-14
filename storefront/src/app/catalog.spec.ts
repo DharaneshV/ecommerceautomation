@@ -1,3 +1,4 @@
+import { Auth } from './auth';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -8,7 +9,7 @@ import { CatalogPage } from './catalog';
 
 describe('catalog routes', () => {
   beforeEach(() => TestBed.configureTestingModule({
-    providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+    providers: [{ provide: Auth, useValue: { session: () => ({ role: 'Admin' }) } }, provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
   }));
 
   for (const resource of ['products', 'categories']) {

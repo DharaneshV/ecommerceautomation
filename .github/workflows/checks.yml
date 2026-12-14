@@ -11,6 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -19,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -27,6 +31,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -38,6 +44,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -48,9 +56,17 @@ jobs:
   sql-readiness:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [empty, upgrade]
+    env:
+      DATABASE_PATH: ${{ matrix.database }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -85,7 +101,38 @@ jobs:
           export ConnectionStrings__Commerce="Server=127.0.0.1;Database=CommerceCheck;User ID=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True"
           dotnet restore api
           dotnet tool restore
-          dotnet ef database update --project api
+          export Auth__SigningKey="$(openssl rand -base64 32)"
+          echo "::add-mask::$Auth__SigningKey"
+          if [[ "$DATABASE_PATH" == upgrade ]]; then
+            dotnet ef database update CheckoutOrders --project api
+            sql -d CommerceCheck -Q "
+              INSERT INTO dbo.Categories (Name) VALUES ('Browse fixtures');
+              DECLARE @category int = SCOPE_IDENTITY();
+              INSERT INTO dbo.Products (Name, CategoryId, Price, Stock) VALUES
+                ('Pocket notebook', @category, 3.25, 3), ('Large notebook', @category, 6.00, 4);
+              INSERT INTO dbo.Products (Name, CategoryId, Price, Stock)
+                SELECT CONCAT('Paging fixture ', value), @category, 1.00, 0 FROM GENERATE_SERIES(1, 13);"
+            sql -d CommerceCheck -Q "INSERT INTO dbo.Products (Name, CategoryId, Price, Stock)
+              SELECT 'Checkout race fixture', Id, 1.00, 1 FROM dbo.Categories WHERE Name='Browse fixtures';"
+            dotnet ef database update --project api
+          else
+            dotnet ef database update --project api
+            sql -d CommerceCheck -Q "
+              IF EXISTS (SELECT 1 FROM Accounts) OR EXISTS (SELECT 1 FROM Products) THROW 51006, 'Expected empty database', 1;
+              INSERT INTO Categories (Name) VALUES ('Browse fixtures');
+              DECLARE @category int = SCOPE_IDENTITY();
+              INSERT INTO Products (Name, CategoryId, Price) VALUES
+                ('Pocket notebook', @category, 3.25), ('Large notebook', @category, 6.00), ('Checkout race fixture', @category, 1.00);
+              INSERT INTO Products (Name, CategoryId, Price)
+                SELECT CONCAT('Paging fixture ', value), @category, 1.00 FROM GENERATE_SERIES(1, 13);
+              INSERT INTO Inventory (ProductId, Available, ReorderLevel, UpdatedUtc)
+                SELECT Id, CASE Name WHEN 'Pocket notebook' THEN 3 WHEN 'Large notebook' THEN 4
+                  WHEN 'Checkout race fixture' THEN 1 ELSE 0 END, 0, SYSUTCDATETIME() FROM Products;"
+          fi
+          sql -d CommerceCheck -Q "IF NOT EXISTS (SELECT 1 FROM Inventory i JOIN Products p ON p.Id=i.ProductId
+            WHERE p.Name='Pocket notebook' AND i.Available=3) THROW 50004, 'Stock backfill failed', 1;
+            IF COL_LENGTH('Products','Stock') IS NOT NULL OR (SELECT COUNT(*) FROM Products) <> (SELECT COUNT(*) FROM Inventory)
+            THROW 50005, 'Inventory migration incomplete', 1;"
           sql -d CommerceCheck -Q "
             IF NOT EXISTS (SELECT 1 FROM dbo.__EFMigrationsHistory WHERE MigrationId = '20261207112932_InitialCatalog')
               THROW 50000, 'Missing migration record', 1;
@@ -105,4 +152,24 @@ jobs:
           ui_pid=$!
           trap 'kill "$ui_pid" "$api_pid" 2>/dev/null || true; docker rm -f commerce-sql >/dev/null' EXIT
           curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:4200/api/ready | jq -e '.status == "ready"'
+          export TEST_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          echo "::add-mask::$TEST_ADMIN_PASSWORD"
+          jq -nc '{email:"admin@example.test",password:env.TEST_ADMIN_PASSWORD}' |
+            curl -fsS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:5070/api/auth/register >/dev/null
+          sql -d CommerceCheck -Q "UPDATE dbo.Accounts SET Role='Admin' WHERE NormalizedEmail='ADMIN@EXAMPLE.TEST';
+            IF @@ROWCOUNT <> 1 THROW 50002, 'Expected one disposable admin fixture', 1;"
           CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/browser-env/bin/python" scripts/catalog-browser.py
+          CHROME_BIN="$(command -v google-chrome)" "$RUNNER_TEMP/browser-env/bin/python" scripts/checkout-browser.py
+          sql -d CommerceCheck -Q "
+            IF NOT EXISTS (SELECT 1 FROM dbo.Accounts WHERE NormalizedEmail='CUSTOMER@EXAMPLE.TEST'
+              AND Role='Customer' AND LEN(PasswordHash)>64)
+              THROW 50003, 'Missing persisted customer password hash', 1;"
+          docker cp scripts/regression-review.sql commerce-sql:/tmp/regression-review.sql
+          sql -d CommerceCheck -i /tmp/regression-review.sql
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.database == 'empty'
+        with:
+          name: synthetic-demo
+          path: demo-captures/*.png
+          if-no-files-found: error

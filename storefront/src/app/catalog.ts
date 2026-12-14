@@ -1,3 +1,4 @@
+import { problemMessage } from './problem';
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -81,8 +82,7 @@ export class CatalogPage {
   }
 
   private fail(error: HttpErrorResponse) {
-    this.error.set(typeof error.error === 'string' ? error.error :
-      error.status === 404 ? 'This item no longer exists.' : 'Catalog request failed. Refresh and try again.');
+    this.error.set(problemMessage(error, error.status === 404 ? 'This item no longer exists.' : 'Catalog request failed. Refresh and try again.'));
     this.busy.set(false);
   }
 }
