@@ -1,5 +1,6 @@
 """Verify checkout using synthetic accounts on the disposable CI server."""
 import json
+from pathlib import Path
 import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +38,8 @@ def product(name):
     return next(p for p in request("/products")[1] if p["name"] == name)
 
 
+captures = Path("demo-captures")
+captures.mkdir(exist_ok=True)
 credentials, token = customer("checkout@example.test")
 item = product("Pocket notebook")
 assert item["stock"] == 3
@@ -67,6 +70,7 @@ with sync_playwright() as browser_api:
     page.get_by_label("Payment simulation").select_option("approve")
     page.get_by_role("button", name="Place order").click()
     expect(page.get_by_text("Order confirmed.")).to_be_visible()
+    page.screenshot(path=captures / "customer-confirmation.png")
     assert product(item["name"])["stock"] == 2
     assert request("/cart", token)[1]["items"] == []
     admin = request("/auth/login", method="POST", body={
@@ -157,9 +161,24 @@ with sync_playwright() as browser_api:
     page.get_by_role("link", name="Dashboard").click()
     expect(page.get_by_text("Sales: 1.00", exact=True)).to_be_visible()
     admin_orders = page.get_by_role("navigation").get_by_role("link", name="Manage Orders", exact=True)
-    print("Admin Manage Orders navigation links:", admin_orders.count())
+    expect(admin_orders).to_have_count(1)
     expect(page.get_by_text("Orders: 2", exact=True)).to_be_visible()
     expect(page.get_by_text("Pocket notebook · Low · Available: 1 · Reorder level: 1")).to_be_visible()
+    page.screenshot(path=captures / "admin-dashboard.png")
+    owner = tokens[results.index(201)]
+    paid_id = request("/orders", owner)[1][0]["id"]
+    admin_orders.click()
+    page.get_by_role("link", name=f"Order #{paid_id}", exact=True).click()
+    expect(page.get_by_text("Payment: Approved")).to_be_visible()
+    page.get_by_role("button", name="Cancel order").click()
+    expect(page.get_by_text("Payment: Reversed")).to_be_visible()
+    expect(page.get_by_text("Order status: Cancelled")).to_be_visible()
+    page.screenshot(path=captures / "admin-managed-order.png")
+    assert request("/orders", owner)[1][0]["status"] == "Cancelled"
+    assert product(last["name"])["stock"] == 1
+    assert request(f"/admin/orders/{paid_id}/cancel", admin, "POST", {})[0] == 409
+    page.get_by_role("link", name="Dashboard").click()
+    expect(page.get_by_text("Sales: 0.00", exact=True)).to_be_visible()
     browser.close()
 
 _, shopper = customer("admin-race@example.test")
@@ -181,3 +200,27 @@ assert product(item["name"])["stock"] == 0
 assert len(request("/orders", shopper)[1]) == (outcome[0] == 201)
 assert len(request("/cart", shopper)[1]["items"]) == (outcome[0] == 409)
 print("Admin reports and inventory verified. Last-unit checkout and adjustment:", outcome)
+
+# Two actors, one eligible order and a single available unit.
+assert request(f"/cart/items/{last['id']}", owner, "POST", {"quantity": 1})[0] == 200
+status, receipt = request("/orders", owner, "POST", {"deliveryAddress": "42 Demo Lane", "simulation": "approve"})
+assert status == 201 and product(last["name"])["stock"] == 0
+order_id = receipt["id"]
+gate = Barrier(2)
+
+
+def cancel_simultaneously(path, bearer):
+    gate.wait(timeout=10)
+    return request(f"{path}/{order_id}/cancel", bearer, "POST", {})[0]
+
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+    first = pool.submit(cancel_simultaneously, "/orders", owner)
+    second = pool.submit(cancel_simultaneously, "/admin/orders", admin)
+    codes = [first.result(), second.result()]
+assert sorted(codes) == [204, 409], codes
+assert product(last["name"])["stock"] == 1
+order = request(f"/orders/{order_id}", owner)[1]
+assert order["status"] == "Cancelled" and order["payment"]["status"] == "Reversed"
+assert request(f"/admin/orders/{order_id}/cancel", owner, "POST", {})[0] == 403
+print("Concurrent customer/admin cancellation returned", codes, "and restored exactly one unit.")
