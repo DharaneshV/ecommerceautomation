@@ -1,5 +1,5 @@
 import { problemMessage } from './problem';
-import { Component, DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { Component, DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { AsyncPipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -13,15 +13,19 @@ interface Order extends Receipt {
   deliveryAddress: string; payment: { status: string };
   items: { productId: number; name: string; quantity: number; unitPrice: number }[];
 }
+export const ORDER_PATH = new InjectionToken<string>('Order collection', {
+  providedIn: 'root', factory: () => '/orders',
+});
 @Injectable({ providedIn: 'root' })
 export class OrderService {
   private readonly http = inject(HttpClient);
   place(deliveryAddress: string, simulation: string) {
     return this.http.post<Receipt>('/api/orders', { deliveryAddress, simulation });
   }
-  history() { return this.http.get<Receipt[]>('/api/orders'); }
-  detail(id: number) { return this.http.get<Order>('/api/orders/' + id); }
-  cancel(id: number) { return this.http.post<void>('/api/orders/' + id + '/cancel', {}); }
+  readonly path = inject(ORDER_PATH);
+  history() { return this.http.get<Receipt[]>('/api' + this.path); }
+  detail(id: number) { return this.http.get<Order>('/api' + this.path + '/' + id); }
+  cancel(id: number) { return this.http.post<void>('/api' + this.path + '/' + id + '/cancel', {}); }
 }
 function message(error: HttpErrorResponse) {
   return problemMessage(error, 'Request failed. Check order history before retrying.');
@@ -76,15 +80,15 @@ export class CheckoutPage {
 
 @Component({
   imports: [AsyncPipe, DecimalPipe, RouterLink],
-  template: `<main><h1>Order history</h1>@if (history | async; as orders) {
+  template: `<main><h1>{{ service.path === '/admin/orders' ? 'Manage Orders' : 'Order history' }}</h1>@if (history | async; as orders) {
     <ul>@for (order of orders; track order.id) {
-      <li><a [routerLink]="['/orders', order.id]">Order #{{ order.id }}</a> · {{ order.status }} · {{ order.total | number:'1.2-2' }}</li>
+      <li><a [routerLink]="[service.path, order.id]">Order #{{ order.id }}</a> · {{ order.status }} · {{ order.total | number:'1.2-2' }}</li>
     } @empty { <li>No orders yet.</li> }</ul>
   } @else if (error()) { <p role="alert">{{ error() }}</p><button (click)="load()">Retry order history</button>
   } @else { <p role="status">Loading order history…</p> }</main>`,
 })
 export class OrderHistory {
-  private readonly service = inject(OrderService);
+  readonly service = inject(OrderService);
   private readonly reads = new BehaviorSubject<void>(undefined);
   readonly error = signal('');
   readonly history = this.reads.pipe(switchMap(() => this.service.history().pipe(
@@ -94,7 +98,7 @@ export class OrderHistory {
 
 @Component({
   imports: [AsyncPipe, DecimalPipe, RouterLink],
-  template: `<main><a routerLink="/orders">Order history</a>
+  template: `<main><a [routerLink]="service.path">{{ service.path === '/admin/orders' ? 'Manage Orders' : 'Order history' }}</a>
     @if (detail | async; as order) {
       <h1>Order #{{ order.id }}</h1>@if (placed && order.status === 'Placed') { <p>Order confirmed.</p> }
       <p>Order status: {{ order.status }}</p><p>Payment: {{ order.payment.status }}</p><p>Deliver to: {{ order.deliveryAddress }}</p>
@@ -109,7 +113,7 @@ export class OrderHistory {
 })
 export class OrderDetail {
   private readonly route = inject(ActivatedRoute);
-  private readonly service = inject(OrderService);
+  readonly service = inject(OrderService);
   private readonly destroy = inject(DestroyRef);
   private readonly refresh = new BehaviorSubject<void>(undefined);
   readonly error = signal('');
